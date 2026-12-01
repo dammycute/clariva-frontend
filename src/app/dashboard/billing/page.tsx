@@ -3,16 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { auth } from '@/lib/api';
+import { auth, BILLING_ROLES } from '@/lib/api';
 import {
   BILLING_CHANGED, billing, blockedReason, blocksForStudents, naira, placesForBlocks, priceForStudents, shortDate,
-  stateLabel, type BillingStatus, type Payment,
+  stateLabel, takePaymentError, type BillingStatus, type Payment,
 } from '@/lib/billing';
+import { useStartPayment } from '@/lib/use-start-payment';
 import { Button } from '@/components/ui/button';
 import { Panel, Stat, StatSkeleton, SummaryStrip } from '@/components/ui/summary';
 import { cn } from '@/lib/utils';
-
-const BILLING_ROLES = ['school_admin', 'admin_officer', 'principal'];
 
 const CHIP: Record<string, string> = {
   success: 'bg-success/10 text-success',
@@ -27,7 +26,7 @@ export default function BillingPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { busy, start } = useStartPayment();
   const [upgradeStudents, setUpgradeStudents] = useState('');
 
   const load = useCallback(async () => {
@@ -47,6 +46,10 @@ export default function BillingPage() {
         // Paystack sends the browser back here with ?reference= or ?trxref=.
         const params = new URLSearchParams(window.location.search);
         const reference = params.get('reference') || params.get('trxref');
+        // A pay button elsewhere sent us here because the payment could not start.
+        // Read it once, and never over a payment that is being confirmed.
+        const carried = takePaymentError();
+        if (carried && !reference) setError(carried);
         if (reference) {
           const done = await billing.verify(reference);
           confirmed = done.status === 'paid';
@@ -64,21 +67,9 @@ export default function BillingPage() {
   }, [load, router]);
 
   const pay = async (kind: 'new' | 'renewal' | 'upgrade') => {
-    setBusy(true);
-    try {
-      const payload: { kind: 'new' | 'renewal' | 'upgrade'; students?: number; callback_url: string } = {
-        kind,
-        callback_url: `${window.location.origin}/dashboard/billing`,
-      };
-      if (kind === 'upgrade') payload.students = Number(upgradeStudents);
-      const started = await billing.initialize(payload);
-      if (started.authorization_url) window.location.assign(started.authorization_url);
-      else toast.error('Paystack did not return a payment link. Try again.');
-    } catch {
-      // request() has already shown the reason.
-    } finally {
-      setBusy(false);
-    }
+    const result = await start(kind, kind === 'upgrade' ? Number(upgradeStudents) : undefined);
+    // A refused start keeps its reason on the page, not only in a toast that fades.
+    if (result && !result.ok) setError(result.message);
   };
 
   if (loading) {

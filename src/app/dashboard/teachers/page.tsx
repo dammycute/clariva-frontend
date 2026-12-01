@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { api, auth, ApiError } from '@/lib/api';
+import { api, request, ApiError } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { ImportCheckDialog, type ImportCheck } from './import-check';
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table';
@@ -57,15 +58,17 @@ export default function StaffPage() {
     created: number; errors: string[];
     credentials?: { name: string; email: string; password: string; role: string }[];
   } | null>(null);
+  const [check, setCheck] = useState<ImportCheck | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { loadStaff(); }, []);
 
   async function loadStaff() {
     setLoading(true);
-    const data = await api.staff.list();
-    setStaff(data as Staff[]);
-    setLoading(false);
+    try {
+      setStaff(await api.staff.list() as Staff[]);
+    } catch { /* request() has shown why; the list on screen stays as it was */ }
+    finally { setLoading(false); }
   }
 
   const filtered = staff.filter(s => {
@@ -125,61 +128,56 @@ export default function StaffPage() {
     } finally { setSaving(false); }
   }
 
-  async function resetPassword(s: Staff) {
-    setCreating(s.id);
+  /** Makes or resets a staff login. request() shows the server's reason when it refuses. */
+  async function newPassword(id: string): Promise<boolean> {
+    setCreating(id);
     try {
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/${s.id}/create_account/`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token ?? ''}` },
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Failed'); return; }
-      setCreds(data);
-    } catch { toast.error('Failed to reset password'); }
+      setCreds(await request<{ email: string; password: string }>('POST', `/staff/${id}/create_account/`));
+      return true;
+    } catch { return false; }
     finally { setCreating(null); }
   }
 
   async function toggleStatus(s: Staff) {
     const newStatus = s.status === 'active' ? 'inactive' : 'active';
-    await api.staff.update(s.id, { status: newStatus } as Partial<Staff>);
+    try {
+      await api.staff.update(s.id, { status: newStatus } as Partial<Staff>);
+    } catch { return; /* request() has shown why */ }
     loadStaff();
   }
 
   async function createAccount(id: string) {
-    setCreating(id);
-    try {
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/${id}/create_account/`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token ?? ''}` },
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Failed to create account'); return; }
-      setCreds(data);
-      loadStaff();
-    } catch { toast.error('Failed to create account'); }
-    finally { setCreating(null); }
+    if (await newPassword(id)) loadStaff();
   }
 
+  /** First only a check: the server saves nothing and says who it would add. */
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setImporting(true);
     try {
-      const text = await file.text();
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/import_csv/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ csv: text }),
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Import failed'); return; }
-      setImportResult(data);
-      loadStaff();
-    } catch { toast.error('Failed to import CSV'); }
+      const csv = await file.text();
+      const checked = await request<Omit<ImportCheck, 'csv'>>('POST', '/staff/import_csv/', { csv, check_only: true });
+      setCheck({ ...checked, csv });
+    } catch (err) {
+      if (!(err instanceof ApiError)) toast.error('Failed to read that file');   // request() shows the rest
+    }
     finally { setImporting(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
+
+  async function confirmImport() {
+    if (!check || importing) return;
+    setImporting(true);
+    try {
+      const result = await request<NonNullable<typeof importResult> & Omit<ImportCheck, 'csv'>>(
+        'POST', '/staff/import_csv/', { csv: check.csv });
+      // Something may have changed since the check; then nothing was saved and we show why.
+      if (result.errors.length > 0) { setCheck({ ...result, csv: check.csv }); return; }
+      setCheck(null);
+      setImportResult(result);
+      loadStaff();
+    } catch { /* request() shows why; nothing was saved */ }
+    finally { setImporting(false); }
   }
 
   function downloadSample() {
@@ -270,7 +268,7 @@ export default function StaffPage() {
                       {s.has_account ? (
                         <div className="flex items-center gap-1">
                           <span className="text-brand text-xs font-semibold inline-flex items-center gap-0.5"><Check size={16} aria-hidden="true" /> Active</span>
-                          <button onClick={() => resetPassword(s)} disabled={creating === s.id}
+                          <button onClick={() => newPassword(s.id)} disabled={creating === s.id}
                             className="text-xs px-1.5 py-0.5 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50">
                             {creating === s.id ? '…' : 'Reset'}
                           </button>
@@ -315,6 +313,10 @@ export default function StaffPage() {
               className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Copy & Close</button>
           </div>
         </div>
+      )}
+
+      {check && (
+        <ImportCheckDialog check={check} busy={importing} onConfirm={confirmImport} onClose={() => setCheck(null)} />
       )}
 
       {importResult && (

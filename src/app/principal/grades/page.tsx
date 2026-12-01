@@ -1,9 +1,14 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { api, auth } from '@/lib/api';
+import { api, auth, request } from '@/lib/api';
 import { Check, X } from 'lucide-react';
 
-interface Grade { id: string; student: string; student_name: string; subject: string; subject_name: string; scores: Record<string, number>; total: number | null; grade: string | null; results_status: string; }
+interface Grade { id: string; student: string; student_name: string; subject: string; subject_name: string; ca1: number | null; ca2: number | null; assignment: number | null; exam: number | null; total: number | null; grade: string | null; results_status: string; }
+
+const markOf = (g: Grade, key: string): number | null => {
+  const marks: Record<string, number | null> = { ca1: g.ca1, ca2: g.ca2, assignment: g.assignment, exam: g.exam };
+  return marks[key] ?? null;
+};
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
 
@@ -40,8 +45,11 @@ export default function PrincipalGradesPage() {
   useEffect(() => {
     if (!selectedClass || !selectedSubject) { setGrades([]); return; }
     setLoading(true);
-    api.grades.list({ class_id: selectedClass, subject: selectedSubject }) .then((g: unknown) => setGrades(g as Grade[])) .catch(() => {}) .finally(() => setLoading(false));
-  }, [selectedClass, selectedSubject]);
+    api.grades.list({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear })
+      .then((g: unknown) => setGrades(g as Grade[]))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [selectedClass, selectedSubject, term, academicYear]);
 
   const filtered = grades.filter(g => statusFilter === 'pending' ? g.results_status === 'draft' : g.results_status === statusFilter);
 
@@ -49,16 +57,11 @@ export default function PrincipalGradesPage() {
     if (!selectedClass || !selectedSubject) return;
     setMessage('');
     try {
-      const token = auth.getToken();
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const res = await fetch(`${base}/grades/approve_class/`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject }),
+      const data = await request<{ approved: number }>('POST', '/grades/approve_class/', {
+        class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed');
       setMessage(`Approved ${data.approved} grade(s).`);
-      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject });
+      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear });
       setGrades(g as Grade[]);
     } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Approve failed'); }
   }
@@ -69,18 +72,28 @@ export default function PrincipalGradesPage() {
     if (note === null) return;
     setMessage('');
     try {
-      const token = auth.getToken();
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const res = await fetch(`${base}/grades/reject_class/`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject, note }),
+      const data = await request<{ rejected: number }>('POST', '/grades/reject_class/', {
+        class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject, note,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed');
       setMessage(`Rejected ${data.rejected} grade(s).`);
-      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject });
+      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear });
       setGrades(g as Grade[]);
     } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Reject failed'); }
+  }
+
+  // Marks nobody has sent yet (typed by an admin, or posted by an online exam).
+  async function handleSubmitForApproval() {
+    if (!selectedClass || !selectedSubject) return;
+    setMessage('');
+    try {
+      const data = await request<{ submitted: number }>('POST', '/grades/submit_class/', {
+        class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject,
+      });
+      setMessage(`Submitted ${data.submitted} grade(s) for approval.`);
+      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear });
+      setGrades(g as Grade[]);
+      setStatusFilter('submitted');
+    } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Could not send them.'); }
   }
 
   const currentCls = clsList.find(c => String(c.id) === selectedClass);
@@ -107,7 +120,7 @@ export default function PrincipalGradesPage() {
         <input value={academicYear} onChange={e => setAcademicYear(e.target.value)} className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none w-[120px]" />
       </div>
 
-      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Approved') || message.includes('Rejected') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
+      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Approved') || message.includes('Rejected') || message.includes('Submitted') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
 
       <div className="flex items-center gap-2 mb-4">
         <div className="flex gap-1 bg-surface border border-line rounded p-1">
@@ -117,6 +130,9 @@ export default function PrincipalGradesPage() {
             </button>
           ))}
         </div>
+        {selectedSubject && statusFilter === 'pending' && filtered.length > 0 && (
+          <button onClick={handleSubmitForApproval} className="ml-auto text-sm px-4 py-1.5 rounded border border-brand text-ink hover:bg-surface-2">Send for approval</button>
+        )}
         {selectedSubject && statusFilter === 'submitted' && (
           <div className="flex gap-2 ml-auto">
             <button onClick={handleApprove} className="text-sm px-4 py-1.5 rounded bg-brand text-brand-ink hover:opacity-90 inline-flex items-center gap-1.5"><Check size={16} aria-hidden="true" /> Approve All</button>
@@ -139,7 +155,7 @@ export default function PrincipalGradesPage() {
             <tbody>{filtered.map(g => (
               <tr key={g.id} className="hover:bg-page border-t border-line">
                 <td className="px-4 py-2 font-semibold">{g.student_name}</td>
-                {components.map(c => <td key={c.key} className="px-2 py-2 text-center">{g.scores?.[c.key] ?? '-'}</td>)}
+                {components.map(c => <td key={c.key} className="px-2 py-2 text-center">{markOf(g, c.key) ?? '-'}</td>)}
                 <td className="px-2 py-2 text-center font-semibold">{g.total ?? '-'}</td>
                 <td className="px-2 py-2 text-center"><span className={`px-2 py-0.5 rounded text-xs font-semibold ${g.grade === 'F9' ? 'bg-danger-soft text-danger' : g.grade === 'A1' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>{g.grade || '-'}</span></td>
                 <td className="px-2 py-2 text-center">

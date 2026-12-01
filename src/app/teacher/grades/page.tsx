@@ -1,14 +1,32 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { api, auth } from '@/lib/api';
+import { api, auth, request } from '@/lib/api';
+import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
+
+const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
+type MarkKey = typeof MARK_KEYS[number];
 
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; form_teacher?: string | null; }
 interface Student { id: string; first_name: string; last_name: string; admission_no: string; }
-interface Grade { id?: string; student: string; subject: string; scores: Record<string, number>; total: number; results_status?: string; }
+interface Grade {
+  id?: string; student: string; subject: string;
+  ca1: number | null; ca2: number | null; assignment: number | null; exam: number | null;
+  total: number | null; grade: string | null; results_status?: string;
+}
 interface GradeConfig { components: { key: string; label: string; max: number; enabled: boolean }[]; }
 
 const fullName = (s: { first_name: string; last_name: string }) => `${s.first_name} ${s.last_name}`.trim();
+
+const blankGrade = (student: string, subject: string): Grade => ({
+  student, subject, ca1: null, ca2: null, assignment: null, exam: null,
+  total: null, grade: null, results_status: 'draft',
+});
+
+const markOf = (g: Grade, key: string): number | null => {
+  const marks: Record<string, number | null> = { ca1: g.ca1, ca2: g.ca2, assignment: g.assignment, exam: g.exam };
+  return marks[key] ?? null;
+};
 
 export default function TeacherGradesPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -22,9 +40,13 @@ export default function TeacherGradesPage() {
   const [term] = useState('1st Term');
   const [academicYear] = useState('2025/2026');
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState<string[]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [cfg, setCfg] = useState<GradeConfig>({ components: [] });
 
-  const components = cfg.components?.filter(c => c.enabled !== false) || [];
+  const components = (cfg.components || []).filter(
+    c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
+  );
   const clampMap = Object.fromEntries(components.map(c => [c.key, c.max]));
 
   useEffect(() => {
@@ -62,61 +84,77 @@ export default function TeacherGradesPage() {
     (async () => {
       const stu = await api.students.list({ class_id: selectedClass, status: 'active' }) as Student[];
       setStudents(stu);
-      const gr = await api.grades.list({ subject: selectedSubject }) as Grade[];
+      // Only the term this page saves as: loading every term would mix them and could relabel
+      // another term's row with this term's marks.
+      const gr = await api.grades.list({
+        subject: selectedSubject, class_id: selectedClass, term, academic_year: academicYear,
+      }) as Grade[];
       const map: Record<string, Grade> = {};
       gr.forEach(g => { map[g.student] = g; });
       stu.forEach(s => {
-        if (!map[s.id]) map[s.id] = { student: s.id, subject: selectedSubject, scores: {}, total: 0, results_status: 'draft' };
+        if (!map[s.id]) map[s.id] = blankGrade(s.id, selectedSubject);
       });
       setGrades(map);
     })();
-  }, [selectedClass, selectedSubject]);
+  }, [selectedClass, selectedSubject, term, academicYear]);
 
   async function saveAll() {
-    setSaving(true); setMessage('');
-    const token = auth.getToken();
-    const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-    let saved = 0;
+    setSaving(true); setMessage(''); setFailed([]); setSaveFailed(false);
+    const rows: GradeSaveRow[] = [];
     for (const s of students) {
       const g = grades[s.id];
       if (!g) continue;
-      const payload = { ...g, term, academic_year: academicYear, student: s.id, subject: selectedSubject };
-      if (g.id) {
-        delete (payload as Record<string, unknown>).results_status;
-        const res = await fetch(`${base}/grades/${g.id}/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` }, body: JSON.stringify(payload) });
-        if (res.ok) saved++;
-      } else {
-        const res = await fetch(`${base}/grades/`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` }, body: JSON.stringify(payload) });
-        if (res.ok) saved++;
-      }
+      // A student with nothing typed is not a result, so no empty grade is sent for them.
+      if (!g.id && !components.some(comp => markOf(g, comp.key) != null)) continue;
+      const row: GradeSaveRow = { student: s.id };
+      for (const comp of components) row[comp.key] = markOf(g, comp.key);
+      rows.push(row);
     }
-    setMessage(`Saved ${saved} grade(s).`);
-    setSaving(false);
+    try {
+      const result = await saveClassGrades(selectedSubject, term, academicYear, rows);
+      setMessage(result.message);
+      if (!result.ok) {
+        setSaveFailed(true);
+        setFailed(Object.entries(result.rows).map(([id, why]) => {
+          const student = students.find(s => s.id === id);
+          return `${student ? fullName(student) : 'A student'} (${why})`;
+        }));
+        return;                      // no reload: what was typed stays on the screen
+      }
+      try {
+        const gr = await api.grades.list({
+          subject: selectedSubject, class_id: selectedClass, term, academic_year: academicYear,
+        }) as Grade[];
+        const map: Record<string, Grade> = {};
+        gr.forEach(g => { map[g.student] = g; });
+        students.forEach(s => { if (!map[s.id]) map[s.id] = blankGrade(s.id, selectedSubject); });
+        setGrades(map);
+      } catch {
+        setMessage(`${result.message} The list could not be refreshed, so reload the page.`);
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function submitToPrincipal() {
     if (!selectedClass || !selectedSubject) return;
     setMessage('');
     try {
-      const token = auth.getToken();
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const res = await fetch(`${base}/grades/submit_class/`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject }),
+      const data = await request<{ submitted: number }>('POST', '/grades/submit_class/', {
+        class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed');
       setMessage(`Submitted ${data.submitted} grade(s) for principal review.`);
     } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Submit failed'); }
   }
 
-  function updateGrade(studentId: string, field: string, value: string) {
+  function updateGrade(studentId: string, field: MarkKey, value: string) {
     const g = { ...grades[studentId] };
-    const num = Math.min(Number(value) || 0, clampMap[field] ?? 100);
-    const scores = { ...g.scores, [field]: num };
-    const total = Object.entries(scores).reduce((sum, [k, v]) => sum + (k === field ? num : (g.scores[k] || 0)), 0);
-    g.scores = scores;
-    g.total = Object.values(scores).reduce((a, b) => a + b, 0);
+    const maximum = clampMap[field] ?? 100;
+    const number = value === '' ? null : Math.min(Math.max(Number(value) || 0, 0), maximum);
+    g[field] = number;
+    const entered = MARK_KEYS.map(key => g[key]).filter((v): v is number => v != null);
+    g.total = entered.length > 0 ? entered.reduce((a, b) => a + b, 0) : null;
     setGrades({ ...grades, [studentId]: g });
   }
 
@@ -129,21 +167,25 @@ export default function TeacherGradesPage() {
       <p className="text-xs text-muted mb-5">Enter grades for your subjects</p>
 
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
+        <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} aria-label="Subject"
+          className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
           <option value="">Select subject</option>
           {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); }} className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
+        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); }} aria-label="Class"
+          className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
           <option value="">Select class</option>
           {classes.map(c => <option key={c.id} value={c.id}>
             {c.name}{c.form_teacher ? ' (Form Teacher)' : ''}
           </option>)}
         </select>
-        <button onClick={saveAll} disabled={!selectedClass || !selectedSubject || saving} className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
+        <button onClick={saveAll} disabled={!selectedClass || !selectedSubject || saving}
+          className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
           {saving ? 'Saving…' : 'Save All Grades'}
         </button>
         {selectedSubject && (
-          <button onClick={submitToPrincipal} className="text-sm px-4 py-2 rounded bg-warning text-brand-ink hover:opacity-90">
+          <button onClick={submitToPrincipal} disabled={saving}
+            className="text-sm px-4 py-2 rounded bg-warning text-brand-ink hover:opacity-90 disabled:opacity-50">
             Submit to Principal
           </button>
         )}
@@ -163,9 +205,24 @@ export default function TeacherGradesPage() {
         </div>
       )}
 
-      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Saved') || message.includes('Submitted') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
+      {message && <div role="status" className={`px-4 py-2 rounded text-xs mb-3 ${saveFailed ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>{message}</div>}
 
-      {selectedClass && selectedSubject && (
+      {failed.length > 0 && (
+        <div className="bg-danger-soft border border-danger/30 rounded p-3 mb-3 text-xs text-danger">
+          <p className="font-semibold mb-1">Fix these, then save again:</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {failed.map(name => <li key={name}>{name}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {selectedClass && selectedSubject && components.length === 0 && (
+        <div className="bg-warning/10 border border-warning/30 text-warning rounded p-4 text-xs mb-4">
+          No marking components are switched on in your school&apos;s grading settings.
+        </div>
+      )}
+
+      {selectedClass && selectedSubject && components.length > 0 && (
         <div className="bg-surface border border-line rounded overflow-x-auto">
           <table className="w-full text-xs">
             <thead><tr className="text-xs font-semibold text-muted bg-page">
@@ -173,16 +230,23 @@ export default function TeacherGradesPage() {
               {components.map(comp => (
                 <th key={comp.key} className="text-center px-2 py-3">{comp.label}<br/><span className="text-xs font-normal">({comp.max})</span></th>
               ))}
-              <th className="text-center px-2 py-3">Total</th><th className="text-center px-2 py-3">Status</th>
+              <th className="text-center px-2 py-3">Total</th><th className="text-center px-2 py-3">Grade</th><th className="text-center px-2 py-3">Status</th>
             </tr></thead>
             <tbody>{students.map(s => {
               const g = grades[s.id];
               return (<tr key={s.id} className="hover:bg-page border-t border-line">
                 <td className="px-4 py-2 font-semibold">{fullName(s)}</td>
                 {components.map(comp => (
-                  <td key={comp.key} className="px-2 py-2"><input type="number" value={g?.scores[comp.key] ?? ''} onChange={e => updateGrade(s.id, comp.key, e.target.value)} className="w-full px-2 py-1.5 rounded border border-line text-center text-sm outline-none focus:border-brand" /></td>
+                  <td key={comp.key} className="px-2 py-2">
+                    <input type="number" min="0" max={comp.max}
+                      value={markOf(g ?? blankGrade(s.id, selectedSubject), comp.key) ?? ''}
+                      aria-label={`${comp.label} for ${fullName(s)}`}
+                      onChange={e => updateGrade(s.id, comp.key as MarkKey, e.target.value)}
+                      className="w-full px-2 py-1.5 rounded border border-line text-center text-sm outline-none focus:border-brand" />
+                  </td>
                 ))}
-                <td className="px-2 py-2 text-center font-semibold">{g?.total ?? 0}</td>
+                <td className="px-2 py-2 text-center font-semibold">{g?.total ?? '-'}</td>
+                <td className="px-2 py-2 text-center">{g?.grade || '-'}</td>
                 <td className="px-2 py-2 text-center">
                   {g?.results_status && g.results_status !== 'draft' ? (
                     <span className={`px-2 py-0.5 rounded text-xs font-semibold ${g.results_status === 'approved' ? 'bg-success/10 text-success' : g.results_status === 'submitted' ? 'bg-warning/10 text-warning' : 'bg-danger-soft text-danger'}`}>{g.results_status}</span>

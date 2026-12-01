@@ -152,7 +152,7 @@ function goToPasswordChange() {
  * Roles that can open the billing page. Everyone else gets the plain lapsed page. The principal
  * is not listed: the route guard keeps principals out of /dashboard, which would loop.
  */
-const BILLING_ROLES = ['school_admin', 'admin_officer'];
+export const BILLING_ROLES = ['school_admin', 'admin_officer'];
 
 /**
  * 402 means the school has to pay before it can go on. Admins are sent to the billing page;
@@ -168,11 +168,8 @@ function handleBillingBlock(path: string) {
   window.location.assign(target);
 }
 
-async function request<T = unknown>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+/** Sends one request: renews an expired sign-in, shows the error and throws when it fails. */
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const isFormData = body instanceof FormData;
   const headers: Record<string, string> = {};
   if (!isFormData) headers['Content-Type'] = 'application/json';
@@ -234,7 +231,15 @@ async function request<T = unknown>(
     if (res.status !== 402 && !mustChange) toast.error(msg);
     throw new ApiError(msg, res.status, fields, code);
   }
+  return res;
+}
 
+async function request<T = unknown>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await send(method, path, body);
   if (res.status === 204) return undefined as T;
   return res.json();
 }
@@ -327,24 +332,6 @@ function createApi<T = unknown>(basePath: string) {
 }
 
 export const portal = {
-  lookup: (params: { code?: string } | { admission_no?: string }) => request<{
-    student_id: string; full_name: string; admission_no: string; class_name: string | null;
-    status: string; school_name: string | null;
-    fee_summary: {
-      total_due: number; total_paid: number; balance: number; status: string;
-      items: { description: string; amount_due: number; amount_paid: number }[];
-    };
-    latest_report_card: {
-      term: string; academic_year: string; average: number | null;
-      class_rank: number | null;
-      subjects: { name: string; score: number; grade: string }[];
-    } | null;
-    attendance: {
-      rate: number | null; present: number; absent: number; late: number; total: number;
-    };
-    recent_notifications: { id: string; type: string; title: string; message: string; read: boolean; created_at: string }[];
-  }>('POST', '/portal/lookup/', params as Record<string, unknown>),
-
   children: () => request<Array<{
     id: string; full_name: string; admission_no: string; class_name: string | null;
     status: string; gender: string | null;
@@ -430,12 +417,7 @@ export const api = {
       if (replace) fd.append('replace', 'true');
       return request('POST', `/exams/exams/${examId}/upload_questions/`, fd);
     },
-    downloadTemplate: () => {
-      const token = getToken();
-      return fetch(`${API_BASE}/exams/exams/question_template/`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-    },
+    downloadTemplate: () => send('GET', '/exams/exams/question_template/'),
     startExam: (examId: string | number) =>
       request<{
         session_id: string; time_remaining: number | null; questions: unknown[];

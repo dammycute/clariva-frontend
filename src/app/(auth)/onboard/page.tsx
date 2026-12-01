@@ -5,7 +5,12 @@ import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, api } from '@/lib/api';
-import { blocksForStudents, naira, placesForBlocks, priceForStudents } from '@/lib/billing';
+import { passwordProblem } from '@/lib/password';
+import {
+  billing, blocksForStudents, naira, placesForBlocks, priceForStudents, rememberPaymentError,
+  type BillingStatus,
+} from '@/lib/billing';
+import { useStartPayment } from '@/lib/use-start-payment';
 import { Pencil } from 'lucide-react';
 import { AuthShell, FormError } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
@@ -18,7 +23,7 @@ const STEP_TITLES = ['School details', 'Administrator', 'Password'];
 function calcStrength(pw: string): { label: string; color: string; pct: number } {
   if (!pw) return { label: '', color: '', pct: 0 };
   let score = 0;
-  if (pw.length >= 6) score += 25;
+  if (pw.length >= 8) score += 25;
   if (pw.length >= 10) score += 15;
   if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 20;
   if (/\d/.test(pw)) score += 20;
@@ -132,6 +137,15 @@ export default function OnboardPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState<{ portalUrl: string } | null>(null);
 
+  // Paying for the first term happens here, not on a second screen.
+  const { busy: paying, start: startPay } = useStartPayment();
+  const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
+
+  useEffect(() => {
+    if (!success) return;
+    billing.status().then(setBillingStatus).catch(() => undefined);
+  }, [success]);
+
   // load states on mount
   useEffect(() => {
     api.locations.states.list().then(d => setStates(d as { id: number; name: string }[])).catch(() => {});
@@ -182,8 +196,8 @@ export default function OnboardPage() {
 
   const validateStep3 = () => {
     const errs: Record<string, string> = {};
-    if (!password) errs.password = 'Enter a password.';
-    else if (password.length < 6) errs.password = 'Use at least 6 characters.';
+    const problem = passwordProblem(password);
+    if (problem) errs.password = problem;
     if (password !== confirmPw) errs.confirmPw = 'The two passwords do not match.';
     if (!agreeTerms) errs.terms = 'You need to accept the terms to continue.';
     setFieldErrors(errs);
@@ -218,7 +232,11 @@ export default function OnboardPage() {
       setSuccess({ portalUrl: `https://${form.subdomain}.clarriva.com` });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Something went wrong';
-      if (msg.toLowerCase().includes('subdomain') || msg.toLowerCase().includes('taken')) {
+      const passwordRefused = (err as { fields?: Record<string, string[]> }).fields?.password;
+      if (passwordRefused) {
+        // The server's own words, beside the box: it also refuses common passwords.
+        setFieldErrors(prev => ({ ...prev, password: passwordRefused.join(' ') }));
+      } else if (msg.toLowerCase().includes('subdomain') || msg.toLowerCase().includes('taken')) {
         setFieldErrors(prev => ({ ...prev, subdomain: 'That address is taken. Try another.' }));
         setStep(1);
       } else if (msg.toLowerCase().includes('email') && msg.toLowerCase().includes('exists')) {
@@ -229,6 +247,19 @@ export default function OnboardPage() {
       }
     }
     finally { setLoading(false); }
+  };
+
+  /** Pay the first term, or let Billing say why it cannot be paid for yet. */
+  const payForTerm = async () => {
+    if (!billingStatus || !billingStatus.enforce || !billingStatus.can_pay) {
+      router.push('/dashboard/billing');
+      return;
+    }
+    const result = await startPay(billingStatus.state === 'pending' ? 'new' : 'renewal');
+    if (result && !result.ok) {
+      rememberPaymentError(result.message);
+      router.push('/dashboard/billing');
+    }
   };
 
   const portalUrl = `https://${form.subdomain || 'your-school'}.clarriva.com`;
@@ -249,8 +280,8 @@ export default function OnboardPage() {
         </p>
         <p className="font-mono text-sm text-ink break-all border-y border-line py-3 mb-6">{success.portalUrl}</p>
         <div className="space-y-3">
-          <Button onClick={() => router.push('/dashboard/billing')} className="w-full">
-            Pay for this term
+          <Button onClick={payForTerm} disabled={paying} className="w-full">
+            {paying ? 'Opening Paystack…' : 'Pay for this term'}
           </Button>
           <Button
             variant="secondary"
@@ -410,7 +441,7 @@ export default function OnboardPage() {
 
           <div>
             <PasswordField id="onboard-password" label="Password" autoComplete="new-password" value={password}
-              onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" error={fieldErrors.password} />
+              onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" error={fieldErrors.password} />
             {password && (
               <div className="mt-2" aria-live="polite">
                 <div className="h-1 bg-line rounded-full overflow-hidden">

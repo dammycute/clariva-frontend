@@ -7,8 +7,9 @@ import { ArrowLeft, Download } from 'lucide-react';
 import { api, request } from '@/lib/api';
 import { SummaryStrip, Stat, StatSkeleton, Panel } from '@/components/ui/summary';
 import { Button } from '@/components/ui/button';
+import { BackupDialog } from '@/components/backup-dialog';
 import {
-  PLANS, TERMS, TONE_CLASS, dateTime, downloadBackup, naira, shortDate, trialState, type AdminSchool,
+  PLANS, TERMS, TONE_CLASS, dateTime, naira, shortDate, trialState, type AdminSchool,
 } from '@/lib/admin';
 import type { Analytics } from '@/types/school';
 
@@ -56,7 +57,8 @@ export default function ConsoleSchoolDetail() {
   const [portal, setPortal] = useState<PortalAddress | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'' | 'save' | 'status' | 'backup'>('');
+  const [busy, setBusy] = useState<'' | 'save' | 'status'>('');
+  const [askingBackup, setAskingBackup] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
 
@@ -162,20 +164,11 @@ export default function ConsoleSchoolDetail() {
     }
   }
 
-  async function backup() {
+  function backup() {
     if (!school) return;
-    setBusy('backup');
     setMessage('');
     setIsError(false);
-    try {
-      await downloadBackup(id, `clarriva-${school.subdomain}-${new Date().toISOString().slice(0, 10)}.json`);
-      setMessage('Backup downloaded.');
-    } catch (err) {
-      setIsError(true);
-      setMessage(err instanceof Error ? err.message : 'Could not build the backup.');
-    } finally {
-      setBusy('');
-    }
+    setAskingBackup(true);
   }
 
   if (loading) {
@@ -227,7 +220,7 @@ export default function ConsoleSchoolDetail() {
         </div>
         <div className="flex gap-2 shrink-0">
           <Button variant="secondary" onClick={backup} disabled={busy !== ''}>
-            <Download size={15} /> {busy === 'backup' ? 'Building…' : 'Backup'}
+            <Download size={15} /> Backup
           </Button>
           <Button variant={school.status === 'suspended' ? 'primary' : 'secondary'} onClick={toggleStatus} disabled={busy !== ''}>
             {busy === 'status' ? 'Working…' : school.status === 'suspended' ? 'Reactivate' : 'Suspend'}
@@ -462,6 +455,15 @@ export default function ConsoleSchoolDetail() {
           )}
         </Panel>
       </div>
+
+      {askingBackup && school && (
+        <BackupDialog
+          schoolId={id}
+          filename={`clarriva-backup-${school.subdomain}-${new Date().toISOString().slice(0, 10)}.json`}
+          onClose={() => setAskingBackup(false)}
+          onDone={() => { setAskingBackup(false); setMessage('Encrypted backup downloaded. Keep the passphrase safe — the file cannot be opened without it.'); }}
+        />
+      )}
     </div>
   );
 }

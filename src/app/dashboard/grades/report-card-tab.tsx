@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { api, auth, request } from '@/lib/api';
+import { api, auth } from '@/lib/api';
+import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Printer } from 'lucide-react';
 
 interface GradeEntry {
@@ -15,6 +16,7 @@ interface ReportCard {
   id: string;
   student: string; student_name: string; class_name: string;
   term: string; academic_year: string;
+  is_released: boolean;
   grades: GradeEntry[];
   total_score: number | null; total_possible: number | null;
   average: number | null; class_rank: number | null;
@@ -36,7 +38,8 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [releasing, setReleasing] = useState(false);
 
   const [selectedClass, setSelectedClass] = useState('');
   const [term, setTerm] = useState('1st Term');
@@ -62,23 +65,46 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
 
   const filteredCards = cards;
 
+  const period = () => ({ class_id: selectedClass, term, academic_year: academicYear });
+  const reload = async () => setCards(await api.reportCards.list(period()) as ReportCard[]);
+
   async function handleGenerate() {
-    if (!selectedClass) { setMessage('Select a class.'); return; }
+    if (!selectedClass) { setNotice({ ok: false, text: 'Select a class.' }); return; }
     setGenerating(true);
-    setMessage('');
+    setNotice(null);
     try {
-      const data = await request<{ generated: number }>('POST', '/results/report-cards/generate/', {
-        class_id: selectedClass, term, academic_year: academicYear,
-      });
-      setMessage(`Generated ${data.generated} report card${data.generated !== 1 ? 's' : ''}.`);
-      const cardRes = await api.reportCards.list({ class_id: selectedClass, term });
-      setCards(cardRes as ReportCard[]);
+      setNotice({ ok: true, text: generateSummary(await reportCards.generate(period())) });
+      await reload();
       onRefresh();
     } catch (err: unknown) {
-      setMessage(err instanceof Error ? err.message : 'Generation failed');
+      setNotice({ ok: false, text: err instanceof Error ? err.message : 'Generation failed' });
     } finally {
       setGenerating(false);
     }
+  }
+
+  async function release(work: () => Promise<string>) {
+    if (releasing) return;
+    setReleasing(true);
+    setNotice(null);
+    try {
+      setNotice({ ok: true, text: await work() });
+      await reload();
+    } catch (err: unknown) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : 'That did not work.' });
+    } finally {
+      setReleasing(false);
+    }
+  }
+
+  const toggleRelease = (card: ReportCard) => release(async () => {
+    await reportCards.setReleased(card.id, !card.is_released);
+    return card.is_released ? 'Report card hidden from the family again.' : 'Report card released to the family.';
+  });
+
+  function releaseAll() {
+    if (!window.confirm('Release every report card of this class for this term? Families will see them.')) return;
+    void release(async () => releasedSummary((await reportCards.releaseClass(period())).released));
   }
 
   async function handlePreview(card: ReportCard) {
@@ -205,9 +231,24 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
         )}
       </div>
 
-      {message && (
-        <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Generated') || message.includes('generated') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>
-          {message}
+      {notice && (
+        <div role={notice.ok ? 'status' : 'alert'}
+          className={`px-4 py-2 rounded text-xs mb-3 ${notice.ok ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>
+          {notice.text}
+        </div>
+      )}
+
+      {selectedClass && filteredCards.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <p className="text-xs text-muted">
+            {filteredCards.length} card(s), {filteredCards.filter(c => c.is_released).length} released to families
+          </p>
+          {filteredCards.some(c => !c.is_released) && (
+            <button onClick={releaseAll} disabled={releasing}
+              className="text-sm px-4 py-1.5 rounded border border-brand text-ink hover:bg-surface-2 disabled:opacity-50">
+              Release all
+            </button>
+          )}
         </div>
       )}
 
@@ -235,7 +276,11 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
                   <td className="px-4 py-3 text-right font-semibold">{c.average != null ? `${c.average}%` : '-'}</td>
                   <td className="px-4 py-3 text-right">{c.class_rank != null ? `${c.class_rank}` : '-'}</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => handlePreview(c)} className="text-xs text-brand hover:underline">Preview</button>
+                    <button onClick={() => handlePreview(c)} className="text-xs text-brand hover:underline mr-3">Preview</button>
+                    <button onClick={() => toggleRelease(c)} disabled={releasing}
+                      className={`text-xs hover:underline disabled:opacity-50 ${c.is_released ? 'text-danger' : 'text-brand'}`}>
+                      {c.is_released ? 'Unrelease' : 'Release'}
+                    </button>
                   </td>
                 </tr>
               ))}

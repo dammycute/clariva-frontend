@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { generateReceiptPDF } from '@/lib/receipt';
 import { useCanEditFees } from './use-can-edit-fees';
+import { PaymentDialog } from './payment-dialog';
+import { PaymentHistory } from './payment-history';
 import { Search, FileText, X, ChevronDown, ChevronRight } from 'lucide-react';
 
 interface InvoiceItem {
@@ -36,7 +38,6 @@ interface FeeItem { id: string; name: string; amount: number; class_group: strin
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; arm: string | null; }
 
-const PAYMENT_METHODS = ['Cash', 'Bank Transfer', 'POS', 'Cheque'];
 const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const CATEGORY_GROUPS = ['JSS', 'SS'];
 const ARMS = ['A', 'B', 'C'];
@@ -58,9 +59,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
   const [genError, setGenError] = useState('');
   const [generating, setGenerating] = useState(false);
 
-  const [showPayment, setShowPayment] = useState(false);
   const [payInvoice, setPayInvoice] = useState<Invoice | null>(null);
-  const [payForm, setPayForm] = useState({ amount: '', method: 'Cash', ref: '' });
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
@@ -99,6 +98,12 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
   }
 
   useEffect(() => { loadAll(); }, []);
+
+  const refreshInvoices = () => {
+    api.feeInvoices.list()
+      .then(rows => setInvoices(rows as Invoice[]))
+      .catch(() => setError('The bills could not be read again. Reload the page.'));
+  };
 
   function openGenerate() {
     setGenForm({ fee_item_id: '', class_group: '', year_group: '', student_ids: [] });
@@ -174,13 +179,11 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
           const applicable = getApplicableFeeItems(studentId).filter(f => selectedFeeItemIds.has(f.id));
           if (applicable.length === 0) continue;
           const info = getStudentInfo(studentId);
-          const items = applicable.map(f => ({ fee_item: f.id, amount_due: effectiveAmount(f, info.yg), amount_paid: 0 }));
+          const items = applicable.map(f => ({ fee_item: f.id, amount_due: effectiveAmount(f, info.yg) }));
           const total = items.reduce((s, it) => s + it.amount_due, 0);
           await api.feeInvoices.create({
             student: studentId,
             amount_due: total,
-            amount_paid: 0,
-            status: 'unpaid',
             items,
           } as Partial<Invoice>);
         }
@@ -194,9 +197,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
           await api.feeInvoices.create({
             student: studentId,
             amount_due: amt,
-            amount_paid: 0,
-            status: 'unpaid',
-            items: [{ fee_item: feeItemId, amount_due: amt, amount_paid: 0 }],
+            items: [{ fee_item: feeItemId, amount_due: amt }],
           } as Partial<Invoice>);
         }
       }
@@ -209,34 +210,6 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
     } finally {
       setGenerating(false);
     }
-  }
-
-  function openPayment(inv: Invoice) {
-    setPayInvoice(inv);
-    setPayForm({ amount: String(Number(inv.amount_due) - Number(inv.amount_paid)), method: 'Cash', ref: '' });
-    setShowPayment(true);
-  }
-
-  async function handlePayment(e: React.FormEvent) {
-    e.preventDefault();
-    if (!payInvoice) return;
-    const payAmount = Number(payForm.amount);
-    if (payAmount <= 0) return;
-
-    const newPaid = Number(payInvoice.amount_paid) + payAmount;
-    const newStatus = newPaid >= Number(payInvoice.amount_due) ? 'paid' : 'partial';
-
-    await api.feeInvoices.patch(payInvoice.id, {
-      amount_paid: newPaid,
-      status: newStatus,
-      payment_method: payForm.method,
-      payment_ref: payForm.ref || null,
-      paid_at: new Date().toISOString(),
-    } as Partial<Invoice>);
-
-    setShowPayment(false);
-    loadAll();
-    onRefresh();
   }
 
   function handleDownloadReceipt(inv: Invoice) {
@@ -327,8 +300,8 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                 const balance = Number(inv.amount_due) - Number(inv.amount_paid);
                 const isExpanded = expanded.has(inv.id);
                 return (
-                  <>
-                    <tr key={inv.id} className="hover:bg-page border-t border-line">
+                  <Fragment key={inv.id}>
+                    <tr className="hover:bg-page border-t border-line">
                       <td className="px-4 py-3">
                         <button onClick={() => toggleExpand(inv.id)} className="text-muted hover:text-ink" aria-label={isExpanded ? 'Collapse' : 'Expand'}>
                           {isExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
@@ -344,7 +317,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                       </td>
                       <td className="px-4 py-3">
                         {canEdit && Number(inv.amount_paid) < Number(inv.amount_due) && (
-                          <button onClick={() => openPayment(inv)} className="text-xs px-2.5 py-1 rounded bg-brand text-brand-ink hover:opacity-90">Pay</button>
+                          <button onClick={() => setPayInvoice(inv)} className="text-xs px-2.5 py-1 rounded bg-brand text-brand-ink hover:opacity-90">Pay</button>
                         )}
                         {Number(inv.amount_paid) > 0 && (
                           <button onClick={() => handleDownloadReceipt(inv)} aria-label="Download receipt" className="text-xs px-2 py-1 rounded border border-line bg-surface hover:bg-surface-2 ml-1.5"><FileText size={16} aria-hidden="true" /></button>
@@ -374,10 +347,12 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                               </tr>
                             </tbody>
                           </table>
+                          <PaymentHistory invoiceId={inv.id} canReverse={canEdit}
+                            version={String(inv.amount_paid)} onChanged={refreshInvoices} />
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -478,47 +453,15 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
         </div>
       )}
 
-      {showPayment && payInvoice && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowPayment(false)}>
-          <div className="bg-surface rounded w-[440px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Record Payment</h2>
-              <button onClick={() => setShowPayment(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="px-5 py-3 bg-page mx-5 rounded mb-3">
-              <p className="text-xs text-muted">{payInvoice.student_name}</p>
-              <p className="text-xs text-muted">
-                {(payInvoice.items || []).map(it => it.fee_name).filter(Boolean).join(', ') || 'Fee'}
-                {' - '}Balance: <strong className="text-ink">₦{(Number(payInvoice.amount_due) - Number(payInvoice.amount_paid)).toLocaleString()}</strong>
-              </p>
-            </div>
-            <form onSubmit={handlePayment} className="p-5 pt-0 space-y-3.5">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-muted mb-1">Amount</label>
-                  <input type="number" value={payForm.amount} onChange={e => setPayForm({ ...payForm, amount: e.target.value })} required min="1"
-                    className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted mb-1">Method</label>
-                  <select value={payForm.method} onChange={e => setPayForm({ ...payForm, method: e.target.value })}
-                    className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                    {PAYMENT_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1">Reference (optional)</label>
-                <input value={payForm.ref} onChange={e => setPayForm({ ...payForm, ref: e.target.value })}
-                  className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowPayment(false)} className="text-sm px-4 py-2 rounded border border-line bg-surface hover:bg-surface-2">Cancel</button>
-                <button type="submit" className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90">Record Payment</button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {payInvoice && (
+        <PaymentDialog
+          invoiceId={payInvoice.id}
+          studentName={payInvoice.student_name || 'Student'}
+          description={(payInvoice.items || []).map(it => it.fee_name).filter(Boolean).join(', ') || 'Fee'}
+          balance={Math.round((Number(payInvoice.amount_due) - Number(payInvoice.amount_paid)) * 100) / 100}
+          onClose={() => { setPayInvoice(null); refreshInvoices(); }}
+          onDone={() => { setPayInvoice(null); refreshInvoices(); }}
+        />
       )}
     </div>
   );
