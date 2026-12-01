@@ -81,6 +81,21 @@ export default function PrincipalGradesPage() {
     } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Reject failed'); }
   }
 
+  // Marks nobody has sent yet (typed by an admin, or posted by an online exam).
+  async function handleSubmitForApproval() {
+    if (!selectedClass || !selectedSubject) return;
+    setMessage('');
+    try {
+      const data = await request<{ submitted: number }>('POST', '/grades/submit_class/', {
+        class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject,
+      });
+      setMessage(`Submitted ${data.submitted} grade(s) for approval.`);
+      const g = await api.grades.list({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear });
+      setGrades(g as Grade[]);
+      setStatusFilter('submitted');
+    } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Could not send them.'); }
+  }
+
   const currentCls = clsList.find(c => String(c.id) === selectedClass);
   const ygSubjects = subjects.filter(s => s.year_group === currentCls?.year_group);
 
@@ -105,7 +120,7 @@ export default function PrincipalGradesPage() {
         <input value={academicYear} onChange={e => setAcademicYear(e.target.value)} className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none w-[120px]" />
       </div>
 
-      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Approved') || message.includes('Rejected') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
+      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Approved') || message.includes('Rejected') || message.includes('Submitted') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
 
       <div className="flex items-center gap-2 mb-4">
         <div className="flex gap-1 bg-surface border border-line rounded p-1">
@@ -115,6 +130,9 @@ export default function PrincipalGradesPage() {
             </button>
           ))}
         </div>
+        {selectedSubject && statusFilter === 'pending' && filtered.length > 0 && (
+          <button onClick={handleSubmitForApproval} className="ml-auto text-sm px-4 py-1.5 rounded border border-brand text-ink hover:bg-surface-2">Send for approval</button>
+        )}
         {selectedSubject && statusFilter === 'submitted' && (
           <div className="flex gap-2 ml-auto">
             <button onClick={handleApprove} className="text-sm px-4 py-1.5 rounded bg-brand text-brand-ink hover:opacity-90 inline-flex items-center gap-1.5"><Check size={16} aria-hidden="true" /> Approve All</button>

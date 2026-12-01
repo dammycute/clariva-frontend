@@ -78,7 +78,7 @@ export async function middleware(request: NextRequest) {
 
   // `/guardian` is the guardian login page and `/admin/login` the console sign-in page;
   // `/guardian/dashboard` and the rest of `/admin` stay protected.
-  if (pathname.startsWith('/portal') || pathname === '/' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms') {
+  if (pathname === '/' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms') {
     // On a school's own address the root is that school's sign-in page.
     return pass(pathname === '/' && school ? '/login' : undefined);
   }

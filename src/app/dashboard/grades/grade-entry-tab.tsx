@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { api, auth } from '@/lib/api';
+import { GradeApproval } from '@/components/grade-approval';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 
 interface Grade {
   id: string; student: string; student_name: string; subject: string; term: string; academic_year: string;
   ca1: number | null; ca2: number | null; assignment: number | null; exam: number | null;
-  total: number | null; grade: string | null;
+  total: number | null; grade: string | null; results_status?: string;
 }
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Subject { id: string; name: string; year_group: string | null; }
@@ -234,6 +235,15 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
           </button>
         )}
       </div>
+
+      {selectedSubject && auth.getRole() === 'school_admin' && (
+        <GradeApproval
+          classId={selectedClass} subjectId={selectedSubject} term={term} academicYear={academicYear}
+          grades={existingGrades.filter(g => g.subject === selectedSubject && g.term === term
+            && g.academic_year === academicYear && classStudents.some(s => s.id === g.student))}
+          onDone={() => { api.grades.list().then(d => setExistingGrades(d as Grade[])).catch(() => {}); }}
+        />
+      )}
 
       {message && (
         <div className={`px-4 py-2 rounded text-xs mb-3 ${failed.length > 0 ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>

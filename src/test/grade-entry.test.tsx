@@ -47,7 +47,7 @@ vi.mock('@/lib/api', () => ({
       create: () => Promise.resolve({}),
     },
   },
-  auth: { me: () => Promise.resolve({ school_id: 'sch1' }) },
+  auth: { me: () => Promise.resolve({ school_id: 'sch1' }), getRole: () => 'school_admin' },
   request: (...args: unknown[]) => request(...args),
 }));
 

@@ -327,24 +327,6 @@ function createApi<T = unknown>(basePath: string) {
 }
 
 export const portal = {
-  lookup: (params: { code?: string } | { admission_no?: string }) => request<{
-    student_id: string; full_name: string; admission_no: string; class_name: string | null;
-    status: string; school_name: string | null;
-    fee_summary: {
-      total_due: number; total_paid: number; balance: number; status: string;
-      items: { description: string; amount_due: number; amount_paid: number }[];
-    };
-    latest_report_card: {
-      term: string; academic_year: string; average: number | null;
-      class_rank: number | null;
-      subjects: { name: string; score: number; grade: string }[];
-    } | null;
-    attendance: {
-      rate: number | null; present: number; absent: number; late: number; total: number;
-    };
-    recent_notifications: { id: string; type: string; title: string; message: string; read: boolean; created_at: string }[];
-  }>('POST', '/portal/lookup/', params as Record<string, unknown>),
-
   children: () => request<Array<{
     id: string; full_name: string; admission_no: string; class_name: string | null;
     status: string; gender: string | null;

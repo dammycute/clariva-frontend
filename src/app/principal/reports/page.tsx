@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { api, auth } from '@/lib/api';
+import { api } from '@/lib/api';
+import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Check, X } from 'lucide-react';
 
 interface GradeEntry { subject: string; scores: Record<string, number>; total: number | null; grade: string | null; }
@@ -15,7 +16,7 @@ export default function PrincipalReportsPage() {
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [selectedClass, setSelectedClass] = useState('');
   const [term, setTerm] = useState('1st Term');
   const [academicYear, setAcademicYear] = useState('2025/2026');
@@ -30,53 +31,38 @@ export default function PrincipalReportsPage() {
     api.reportCards.list(params).then((r: unknown) => setCards(r as ReportCard[])).catch(() => {}).finally(() => setLoading(false));
   }, [term, academicYear, selectedClass]);
 
-  async function handleGenerate() {
-    if (!selectedClass) { setMessage('Select a class.'); return; }
-    setGenerating(true); setMessage('');
+  const period = () => ({ class_id: selectedClass, term, academic_year: academicYear });
+  const reload = async () =>
+    setCards(await api.reportCards.list(selectedClass ? period() : { term, academic_year: academicYear }) as ReportCard[]);
+
+  /** Runs one action, then shows the real list again. Errors are shown as the server wrote them. */
+  async function act(work: () => Promise<string>) {
+    if (generating) return;
+    setGenerating(true); setNotice(null);
     try {
-      const token = auth.getToken();
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const res = await fetch(`${base}/results/report-cards/generate/`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ class_id: selectedClass, term, academic_year: academicYear }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Generation failed');
-      setMessage(`Generated ${data.generated} report card(s).`);
-      const r = await api.reportCards.list({ class_id: selectedClass, term, academic_year: academicYear });
-      setCards(r as ReportCard[]);
-    } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Generation failed'); }
-    finally { setGenerating(false); }
+      setNotice({ ok: true, text: await work() });
+      await reload();
+    } catch (err: unknown) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : 'That did not work.' });
+    } finally { setGenerating(false); }
   }
 
-  async function toggleRelease(card: ReportCard) {
-    try {
-      const token = auth.getToken();
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-      const action = card.is_released ? 'unrelease' : 'release';
-      const res = await fetch(`${base}/results/report-cards/${card.id}/${action}/`, {
-        method: 'POST', headers: { 'Authorization': `Bearer ${token ?? ''}` },
-      });
-      if (!res.ok) throw new Error('Failed');
-      setMessage(card.is_released ? 'Report card unreleased.' : 'Report card released to guardian portal.');
-      const r = await api.reportCards.list({ class_id: selectedClass, term, academic_year: academicYear });
-      setCards(r as ReportCard[]);
-    } catch { setMessage('Toggle failed.'); }
+  function handleGenerate() {
+    if (!selectedClass) { setNotice({ ok: false, text: 'Select a class.' }); return; }
+    void act(async () => generateSummary(await reportCards.generate(period())));
   }
 
-  async function releaseAll() {
-    if (!selectedClass) return;
-    const unreleased = cards.filter(c => !c.is_released);
-    for (const c of unreleased) {
-      try {
-        const token = auth.getToken();
-        const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
-        await fetch(`${base}/results/report-cards/${c.id}/release/`, { method: 'POST', headers: { 'Authorization': `Bearer ${token ?? ''}` } });
-      } catch { /* */ }
-    }
-    setMessage(`Released ${unreleased.length} report card(s).`);
-    const r = await api.reportCards.list({ class_id: selectedClass, term, academic_year: academicYear });
-    setCards(r as ReportCard[]);
+  function toggleRelease(card: ReportCard) {
+    void act(async () => {
+      await reportCards.setReleased(card.id, !card.is_released);
+      return card.is_released ? 'Report card hidden from the family again.' : 'Report card released to the family.';
+    });
+  }
+
+  function releaseAll() {
+    if (!selectedClass) { setNotice({ ok: false, text: 'Select a class first.' }); return; }
+    if (!window.confirm('Release every report card of this class for this term? Families will see them.')) return;
+    void act(async () => releasedSummary((await reportCards.releaseClass(period())).released));
   }
 
   return (
@@ -101,12 +87,12 @@ export default function PrincipalReportsPage() {
         )}
       </div>
 
-      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Generated') || message.includes('Released') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{message}</div>}
+      {notice && <div role={notice.ok ? 'status' : 'alert'} className={`px-4 py-2 rounded text-xs mb-3 ${notice.ok ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{notice.text}</div>}
 
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs text-muted">{cards.length} card(s) · {cards.filter(c => c.is_released).length} released</p>
-        {cards.filter(c => !c.is_released).length > 0 && (
-          <button onClick={releaseAll} className="text-sm px-4 py-1.5 rounded bg-brand text-brand-ink hover:opacity-90">Release All</button>
+        {selectedClass && cards.some(c => !c.is_released) && (
+          <button onClick={releaseAll} disabled={generating} className="text-sm px-4 py-1.5 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">Release all</button>
         )}
       </div>
 
