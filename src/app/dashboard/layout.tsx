@@ -1,6 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { PortalShell } from '@/components/portal-shell';
+import { billing, type BillingStatus } from '@/lib/billing';
+import { auth } from '@/lib/api';
+import { PAY_PATH, isOpenBeforePayment, paymentSkipped } from '@/lib/payment-gate';
+import { LockedPage } from '@/components/locked-page';
 import { BillingBanner } from '@/components/billing-banner';
 import type { NavSection } from '@/components/sidebar';
 import {
@@ -36,11 +42,31 @@ const NAV: NavSection[] = [
   ]},
 ];
 
+const PAYING_ROLES = ['school_admin', 'admin_officer'];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const path = usePathname() || '';
+  const [status, setStatus] = useState<BillingStatus | null>(null);
+
+  useEffect(() => {
+    const role = auth.getRole();
+    if (!role || !PAYING_ROLES.includes(role)) return;
+    billing.status().then(setStatus).catch(() => undefined);
+  }, []);
+
+  // Billing is on and nothing is paid: show the payment screen once per visit (it has "Skip for now").
+  const unpaid = Boolean(status?.enforce && status.state === 'pending');
+  useEffect(() => {
+    if (unpaid && status?.can_pay && path !== PAY_PATH && !paymentSkipped()) router.replace(PAY_PATH);
+  }, [unpaid, status, path, router]);
+
+  if (path === PAY_PATH) return <>{children}</>;      // its own full page, no menu
+
   return (
     <PortalShell nav={NAV} showSchool bell>
       <BillingBanner />
-      {children}
+      {unpaid && !isOpenBeforePayment(path) ? <LockedPage canPay={Boolean(status?.can_pay)} /> : children}
     </PortalShell>
   );
 }

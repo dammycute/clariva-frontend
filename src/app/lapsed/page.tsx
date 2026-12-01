@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { GUIDES } from '@/components/walkthrough';
 
 const ADMIN_ROLES = ['school_admin', 'admin_officer'];   // principals cannot open /dashboard
 
@@ -14,11 +15,13 @@ const ADMIN_ROLES = ['school_admin', 'admin_officer'];   // principals cannot op
 export default function LapsedPage() {
   const router = useRouter();
   const [admin, setAdmin] = useState(false);
+  const [roleName, setRoleName] = useState('');
 
   useEffect(() => {
     const role = auth.getRole();
     if (role && ADMIN_ROLES.includes(role)) { router.replace('/dashboard/billing'); return; }
     setAdmin(Boolean(role));
+    setRoleName(role || '');
   }, [router]);
 
   return (
@@ -29,6 +32,14 @@ export default function LapsedPage() {
           Clarriva opens again once your school pays for the term. Tell your school
           administrator. Your account and your school&apos;s records are kept.
         </p>
+        {GUIDES[roleName] && GUIDES[roleName].length > 0 && (
+          <div className="mt-4">
+            <p className="text-sm font-medium text-ink mb-1">What you will do once it opens</p>
+            <ol className="list-decimal pl-5 space-y-1 text-sm text-muted">
+              {GUIDES[roleName].map((step, i) => <li key={i}><span className="text-ink">{step.title}</span>: {step.text}</li>)}
+            </ol>
+          </div>
+        )}
         {admin && (
           <Button className="w-full mt-5" onClick={() => router.push('/dashboard/billing')}>
             Go to billing

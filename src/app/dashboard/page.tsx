@@ -5,6 +5,8 @@ import { api, auth } from '@/lib/api';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { SummaryStrip, Stat, StatSkeleton, Panel } from '@/components/ui/summary';
+import { SetupGuide } from '@/components/setup-guide';
+import { billing, type BillingStatus } from '@/lib/billing';
 
 type Student = { id: string; first_name: string; last_name: string; admission_no: string; class_name?: string; student_status: string };
 
@@ -27,8 +29,12 @@ export default function DashboardHome() {
     outstanding: 0, totalFees: 0, collected: 0,
     present: 0, totalAttendance: 0,
   });
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
   const [recentStudents, setRecentStudents] = useState<Student[]>([]);
   const [school, setSchool] = useState<{ name: string; current_term: string; current_academic_year: string } | null>(null);
+
+  useEffect(() => { billing.status().then(setBillingStatus).catch(() => undefined); }, []);
 
   useEffect(() => {
     (async () => {
@@ -53,8 +59,11 @@ export default function DashboardHome() {
           totalAttendance: analysis.attendance.total,
         });
 
-        const s = await api.students.list({ status: 'active' });
-        setRecentStudents((Array.isArray(s) ? s as Student[] : []).slice(0, 5));
+        // The recent-students list is locked before payment; the figures above still show.
+        try {
+          const s = await api.students.list({ status: 'active' });
+          setRecentStudents((Array.isArray(s) ? s as Student[] : []).slice(0, 5));
+        } catch { setRecentStudents([]); }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load dashboard data');
       } finally { setLoaded(true); }
@@ -89,7 +98,10 @@ export default function DashboardHome() {
   return (
     <div className="max-w-[1120px]">
       <header className="mb-6">
+        <div className="flex items-start justify-between gap-3">
         <h1 className="text-[22px] font-semibold text-ink leading-tight">Overview</h1>
+        <button type="button" onClick={() => setGuideOpen(true)} className="text-sm text-brand underline shrink-0">Show setup guide</button>
+        </div>
         <p className="text-[13px] text-muted mt-1">
           {school?.current_term || dash} {school?.current_academic_year || ''}
           {' · '}{new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -184,6 +196,13 @@ export default function DashboardHome() {
           </Panel>
         </div>
       </div>
+      {guideOpen && (
+        <SetupGuide
+          unpaid={Boolean(billingStatus?.enforce && billingStatus.state === 'pending')}
+          canPay={Boolean(billingStatus?.can_pay)} payBlockedReason={billingStatus?.blocked_reason}
+          onPay={() => { setGuideOpen(false); window.location.assign('/dashboard/pay'); }}
+          onClose={() => setGuideOpen(false)} />
+      )}
     </div>
   );
 }

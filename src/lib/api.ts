@@ -172,6 +172,8 @@ export const BILLING_ROLES = ['school_admin', 'admin_officer'];
 function handleBillingBlock(path: string) {
   if (typeof window === 'undefined') return;
   if (path.includes('/billing/')) return;
+  // The school chose "Skip for now": locked pages explain themselves, so never jump away (no loop).
+  if (sessionStorage.getItem('pay_skipped') === '1') return;
   const role = sessionStorage.getItem('user_role') || '';
   const target = BILLING_ROLES.includes(role) ? '/dashboard/billing' : '/lapsed';
   if (window.location.pathname.startsWith(target)) return;
@@ -305,6 +307,7 @@ export const auth = {
     // Best-effort server-side revoke; local state is cleared regardless.
     if (refresh) void request('POST', '/auth/logout/', { refresh }).catch(() => undefined);
     clearTokens();
+    try { sessionStorage.removeItem('pay_skipped'); } catch { /* nothing to clear */ }
     clearAllAttempts();   // do not leave a student's exam copy on a shared computer
     try { localStorage.removeItem('portal-last-user'); } catch { /* nothing to clear */ }
   },
