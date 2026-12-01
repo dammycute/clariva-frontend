@@ -73,9 +73,18 @@ export async function listAll<T>(path: string, maxPages = 20): Promise<T[]> {
   return all;
 }
 
-/** Download one school's JSON backup. The API requires an explicit school_id for super admins. */
-export async function downloadBackup(schoolId: string, filename: string) {
-  const data = await request<Record<string, unknown>>('GET', `/schools/backup/?school_id=${schoolId}`);
+/** The server refuses anything shorter. */
+export const BACKUP_MIN_PASSPHRASE = 12;
+
+/**
+ * Download one school's encrypted backup. The passphrase is sent in the body, never in the
+ * URL, and is needed again to open the file. Only the platform admin names a school.
+ */
+export async function downloadBackup(filename: string, passphrase: string, schoolId?: string): Promise<void> {
+  const data = await request<Record<string, unknown>>('POST', '/schools/backup/', {
+    passphrase,
+    ...(schoolId ? { school_id: schoolId } : {}),
+  });
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
