@@ -2,14 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { feePayments, newRequestKey, type FeePayment } from '@/lib/fee-payments';
+import { generateReceiptPDF, receiptNumber, type ReceiptData } from '@/lib/receipt';
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Every payment and reversal on one bill. Nothing here is edited; a mistake is reversed. */
 export function PaymentHistory({
-  invoiceId, canReverse, version, onChanged,
+  invoiceId, canReverse, version, onChanged, receipt,
 }: {
   invoiceId: string;
+  /** What a receipt needs besides the payment itself. Without it no receipt button is shown. */
+  receipt?: Omit<ReceiptData, 'receivedNow' | 'paymentMethod' | 'paymentRef' | 'date' | 'receiptNo' | 'amountPaid' | 'balance'> & { amountDue: number };
   canReverse: boolean;
   /** Changes when the bill changes, so the list is read again. */
   version: string;
@@ -25,6 +28,23 @@ export function PaymentHistory({
   [invoiceId]);
 
   useEffect(() => { void load(); }, [load, version]);
+
+  /** One receipt for one payment, with the money received up to and including it. */
+  function printReceipt(payment: FeePayment) {
+    if (!receipt || !rows) return;
+    const upTo = rows.filter(r => r.created_at <= payment.created_at && !(r.kind === 'payment' && r.reversed && r.id !== payment.id));
+    const paid = upTo.reduce((sum, r) => sum + (r.kind === 'reversal' ? -Number(r.amount) : Number(r.amount)), 0);
+    generateReceiptPDF({
+      ...receipt,
+      amountPaid: paid,
+      balance: receipt.amountDue - paid,
+      receivedNow: Number(payment.amount),
+      paymentMethod: payment.method,
+      paymentRef: payment.reference,
+      date: new Date(payment.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' }),
+      receiptNo: receiptNumber(payment.id),
+    });
+  }
 
   async function reverse(payment: FeePayment) {
     if (busy) return;
@@ -61,6 +81,9 @@ export function PaymentHistory({
                 </span>
                 {p.kind === 'reversal' && <span className="text-muted">Reversed: {p.reason}</span>}
                 {p.reversed && <span className="text-danger">reversed</span>}
+                {receipt && p.kind === 'payment' && !p.reversed && (
+                  <button onClick={() => printReceipt(p)} className="text-brand hover:underline">Receipt</button>
+                )}
                 {canReverse && p.kind === 'payment' && !p.reversed && (
                   <button onClick={() => reverse(p)} disabled={busy !== ''}
                     className="ml-auto text-danger hover:underline disabled:opacity-50">

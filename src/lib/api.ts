@@ -3,6 +3,16 @@ import { clearAllAttempts } from '@/lib/exam-store';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
+/** "Please wait about 2 minutes" from a Retry-After header (seconds), or a general wait. */
+export function waitMessage(retryAfter: string | null): string {
+  const seconds = Number(retryAfter);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    const minutes = Math.ceil(seconds / 60);
+    return `Too many tries. Please wait about ${minutes} minute${minutes === 1 ? '' : 's'}, then try again.`;
+  }
+  return 'Too many tries. Please wait a few minutes, then try again.';
+}
+
 export class ApiError extends Error {
   status: number;
   fields: Record<string, string[]>;
@@ -227,6 +237,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     let msg = shown.join(' · ');
     if (extra > 0) msg += ` (+${extra} more)`;
     if (!msg) msg = fallback || 'Request failed';
+    // The server's own wording for a rate limit is technical ("throttled"). Say it plainly.
+    if (res.status === 429) msg = waitMessage(res.headers.get('Retry-After'));
     // A 402 or a forced password change is already redirecting; a toast on top of that is noise.
     if (res.status !== 402 && !mustChange) toast.error(msg);
     throw new ApiError(msg, res.status, fields, code);

@@ -23,6 +23,9 @@ function getInitials(name: string) { return name.split(' ').map(w => w[0]).join(
 function getColorFromName(name: string) { const i = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0); return COLORS[i % COLORS.length]; }
 function fullName(s: { first_name: string; last_name: string }) { return `${s.first_name} ${s.last_name}`.trim(); }
 
+/** The edit form fills these from the student's record. */
+const LOADED_ON_EDIT = ['gender', 'class_group', 'guardian_name', 'guardian_phone'];
+
 export default function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -95,6 +98,9 @@ export default function StudentsTab() {
     const payload: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(form)) {
       if (v !== '') payload[k] = v;
+      // A box the person emptied is sent as empty. Only boxes this screen loaded count: the
+      // others start blank here, so sending them would erase what the server holds.
+      else if (editingId && LOADED_ON_EDIT.includes(k)) payload[k] = k === 'class_group' ? null : '';
     }
     try {
       if (editingId) {
@@ -131,7 +137,7 @@ export default function StudentsTab() {
             const r = filtered.map(s => [fullName(s), s.admission_no, s.gender || '', s.class_name || '', s.guardian_name || '', s.guardian_phone || '', s.student_status]);
             downloadCsv('students.csv', h, r);
           }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Download size={16} aria-hidden="true" /> Export CSV</button>
-          <button onClick={() => { setImportCsv(''); setImportResult(null); setShowImport(true); }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Upload size={16} aria-hidden="true" /> Import CSV</button>
+          <button onClick={() => { setImportCsv(''); setImportResult(null); setShowImport(true); }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Upload size={16} aria-hidden="true" /> Import from spreadsheet</button>
           <button onClick={() => setShowPromote(true)} className="text-sm px-3.5 py-2 rounded border border-brand text-ink hover:bg-surface-2 inline-flex items-center gap-1.5"><ChevronUp size={16} aria-hidden="true" /> Promote</button>
           <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">+ Add Student</button>
         </div>
@@ -198,10 +204,10 @@ export default function StudentsTab() {
       </div>
 
       {showImport && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowImport(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[560px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Import students from a CSV file</h2>
+              <h2 className="text-base font-semibold text-ink">Import students from a spreadsheet file</h2>
               <button onClick={() => setShowImport(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
             </div>
             <div className="p-5 space-y-3.5">
@@ -210,7 +216,14 @@ export default function StudentsTab() {
                   <p className="text-sm font-semibold text-brand inline-flex items-center gap-1"><Check size={16} aria-hidden="true" /> {importResult.created} students imported, each with a login account.</p>
                   {importResult.students && importResult.students.length > 0 && (
                     <div className="mt-3 border border-line rounded divide-y divide-line max-h-[220px] overflow-y-auto">
-                      <p className="px-3 py-2 text-xs text-muted bg-page">Passwords are shown once. Copy them now.</p>
+                      <p className="px-3 py-2 text-xs text-muted bg-page flex items-center justify-between gap-2">
+                        <span>Passwords are shown once. Save them now.</span>
+                        <button type="button" className="font-semibold text-brand underline shrink-0"
+                          onClick={() => downloadCsv('student-sign-in-details.csv', ['Name', 'Admission number', 'Student password', 'Parent password'],
+                            importResult.students!.map(s => [s.name, s.admission_no, s.password || '', s.parent_password || '']))}>
+                          Download as a file
+                        </button>
+                      </p>
                       {importResult.students.map((s, i) => (
                         <div key={i} className="px-3 py-2 text-xs">
                           <p className="font-semibold text-ink">{s.name} · {s.admission_no}</p>
@@ -279,7 +292,7 @@ export default function StudentsTab() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[520px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit Student' : 'Add New Student'}</h2>

@@ -103,7 +103,7 @@ export default function PrincipalReportsPage() {
         : <table className="w-full text-xs">
             <thead><tr className="text-xs font-semibold text-muted bg-page">
               <th className="text-left px-4 py-3">Student</th><th className="text-left px-4 py-3">Class</th><th className="text-right px-4 py-3">Average</th>
-              <th className="text-right px-4 py-3">Rank</th><th className="text-center px-4 py-3">Released</th><th className="text-left px-4 py-3">Actions</th>
+              <th className="text-right px-4 py-3">Position in class</th><th className="text-center px-4 py-3">Released</th><th className="text-left px-4 py-3">Actions</th>
             </tr></thead>
             <tbody>{cards.map(c => (
               <tr key={c.id} className="hover:bg-page border-t border-line">
@@ -114,7 +114,7 @@ export default function PrincipalReportsPage() {
                 <td className="px-4 py-3 text-center">{c.is_released ? <span className="text-brand font-semibold inline-flex" aria-hidden="true"><Check size={16} /></span> : <span className="text-danger inline-flex" aria-hidden="true"><X size={16} /></span>}</td>
                 <td className="px-4 py-3">
                   <button onClick={() => toggleRelease(c)} className={`text-xs hover:underline mr-2 ${c.is_released ? 'text-danger' : 'text-brand'}`}>
-                    {c.is_released ? 'Unrelease' : 'Release'}
+                    {c.is_released ? 'Hide from families' : 'Release'}
                   </button>
                 </td>
               </tr>

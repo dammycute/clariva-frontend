@@ -209,7 +209,7 @@ export default function StudentDetailPage() {
         }} />
 
       {pwdResult && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setPwdResult(null)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[400px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">Password Reset</h2>

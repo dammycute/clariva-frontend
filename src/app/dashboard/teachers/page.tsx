@@ -139,7 +139,7 @@ export default function StaffPage() {
   }
 
   async function toggleStatus(s: Staff) {
-    const newStatus = s.status === 'active' ? 'inactive' : 'active';
+    const newStatus = (s.status || 'active') === 'active' ? 'inactive' : 'active';
     try {
       await api.staff.update(s.id, { status: newStatus } as Partial<Staff>);
     } catch { return; /* request() has shown why */ }
@@ -194,7 +194,7 @@ export default function StaffPage() {
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-2xl font-semibold text-ink">Teachers & Staff</h1>
-          <p className="text-xs text-muted mt-0.5">{staff.filter(s => s.status === 'active').length} active · {staff.filter(s => s.status === 'inactive').length} inactive</p>
+          <p className="text-xs text-muted mt-0.5">{staff.filter(s => (s.status || 'active') === 'active').length} active · {staff.filter(s => s.status === 'inactive').length} inactive</p>
         </div>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".csv" onChange={handleImport} className="hidden" />
@@ -202,7 +202,7 @@ export default function StaffPage() {
             className="text-sm px-3 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Download size={16} aria-hidden="true" /> Sample CSV</button>
           <button onClick={() => fileRef.current?.click()} disabled={importing}
             className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50 inline-flex items-center gap-1.5">
-            <Upload size={16} aria-hidden="true" /> {importing ? 'Importing…' : 'Import CSV'}
+            <Upload size={16} aria-hidden="true" /> {importing ? 'Importing…' : 'Import from spreadsheet'}
           </button>
           <button onClick={() => {
             const h = ['name', 'role', 'qualification', 'subjects', 'phone', 'email', 'status'];
@@ -281,7 +281,7 @@ export default function StaffPage() {
                       )}
                     </TableCell>
                     <TableCell className="px-4 py-3">
-                      <button onClick={() => toggleStatus(s)} className={`px-2.5 py-0.5 rounded text-xs font-semibold cursor-pointer ${s.status === 'active' ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{s.status}</button>
+                      <button onClick={() => toggleStatus(s)} className={`px-2.5 py-0.5 rounded text-xs font-semibold cursor-pointer ${(s.status || 'active') === 'active' ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>{s.status || 'active'}</button>
                     </TableCell>
                     <TableCell className="px-4 py-3 text-right">
                       <button onClick={() => openEdit(s)} aria-label="Edit" className="text-xs px-2 py-1 rounded border border-line bg-surface hover:bg-surface-2"><Pencil size={16} aria-hidden="true" /></button>
@@ -295,7 +295,7 @@ export default function StaffPage() {
       </div>
 
       {creds && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setCreds(null)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[400px] max-w-[95vw] p-5" onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-semibold text-ink mb-2">Account Created</h3>
             <p className="text-xs text-muted mb-4">Share these credentials with the staff member.</p>
@@ -320,14 +320,21 @@ export default function StaffPage() {
       )}
 
       {importResult && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setImportResult(null)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[460px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="p-5">
               <h3 className="text-base font-semibold text-ink mb-2">Import Complete</h3>
               <p className="text-sm text-brand font-semibold mb-2">{importResult.created} staff created, each with a login</p>
               {importResult.credentials && importResult.credentials.length > 0 && (
                 <div className="mb-4 border border-line rounded divide-y divide-line max-h-56 overflow-y-auto">
-                  <p className="px-3 py-2 text-xs text-muted bg-page">Passwords are shown once. Copy them now.</p>
+                  <p className="px-3 py-2 text-xs text-muted bg-page flex items-center justify-between gap-2">
+                    <span>Passwords are shown once. Save them now.</span>
+                    <button type="button" className="font-semibold text-brand underline shrink-0"
+                      onClick={() => downloadCsv('staff-sign-in-details.csv', ['Name', 'Role', 'Email', 'Password'],
+                        importResult.credentials!.map(c => [c.name, c.role, c.email, c.password]))}>
+                      Download as a file
+                    </button>
+                  </p>
                   {importResult.credentials.map((c, i) => (
                     <div key={i} className="px-3 py-2 text-xs">
                       <p className="font-semibold text-ink">{c.name} · {c.role}</p>
@@ -351,7 +358,7 @@ export default function StaffPage() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[520px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit Staff' : 'Add New Staff'}</h2>

@@ -11,7 +11,6 @@ type Student = { id: string; first_name: string; last_name: string; admission_no
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 
 const SHORTCUTS = [
-  { label: 'Record a payment', href: '/dashboard/fees' },
   { label: 'Take attendance', href: '/dashboard/attendance' },
   { label: 'Enter grades', href: '/dashboard/grades' },
   { label: 'Add a student', href: '/dashboard/students' },

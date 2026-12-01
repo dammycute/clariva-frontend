@@ -194,7 +194,7 @@ export default function FeeItemsTab({ onRefresh }: { onRefresh: () => void }) {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[480px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit Fee Item' : 'Add Fee Item'}</h2>
@@ -379,7 +379,7 @@ function BulkCreateModal({ classes, onClose, onDone }: { classes: Class[]; onClo
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
       <div className="bg-surface rounded w-[90vw] max-w-[900px] max-h-[90vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 pb-0">
           <h2 className="text-base font-semibold text-ink">Bulk Create Fees</h2>

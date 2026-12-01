@@ -265,7 +265,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
               <tr className="text-xs font-semibold text-muted bg-page">
                 <th className="text-left px-4 py-3">Student</th><th className="text-left px-4 py-3">Class</th>
                 <th className="text-right px-4 py-3">Subjects</th><th className="text-right px-4 py-3">Average</th>
-                <th className="text-right px-4 py-3">Rank</th><th className="text-left px-4 py-3">Actions</th>
+                <th className="text-right px-4 py-3">Position in class</th><th className="text-left px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -280,7 +280,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
                     <button onClick={() => handlePreview(c)} className="text-xs text-brand hover:underline mr-3">Preview</button>
                     <button onClick={() => toggleRelease(c)} disabled={releasing}
                       className={`text-xs hover:underline disabled:opacity-50 ${c.is_released ? 'text-danger' : 'text-brand'}`}>
-                      {c.is_released ? 'Unrelease' : 'Release'}
+                      {c.is_released ? 'Hide from families' : 'Release'}
                     </button>
                   </td>
                 </tr>

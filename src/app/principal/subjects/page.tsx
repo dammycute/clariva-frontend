@@ -88,9 +88,9 @@ export default function PrincipalSubjectsPage() {
           </table>}
       </div>
 
-      <ConfirmDialog open={!!confirmDelete} title="Delete Subject" message="Delete this subject? This may affect existing grades." onConfirm={() => confirmDelete && handleDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)} />
+      <ConfirmDialog open={!!confirmDelete} title="Delete Subject" message="A subject that has marks cannot be deleted. Delete this subject?" onConfirm={() => confirmDelete && handleDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)} />
 
-      {showForm && <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowForm(false)}>
+      {showForm && <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
         <div className="bg-surface rounded w-[520px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
           <div className="flex items-center justify-between p-5 pb-0">
             <h2 className="text-base font-semibold text-ink">{editId ? 'Edit Subject' : 'Add Subject'}</h2>

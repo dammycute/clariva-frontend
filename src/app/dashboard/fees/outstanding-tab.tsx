@@ -3,26 +3,36 @@
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { Search, CheckCircle2 } from 'lucide-react';
+import { LoadError } from '@/components/load-error';
+import { downloadCsv } from '@/lib/csv';
 
-interface StudentBalance { student_id: string; student_name: string; class_name: string; total_due: number; total_paid: number; balance: number; status: string; }
+interface StudentBalance { student_id: string; student_name: string; class_name: string; total_due: number; total_paid: number; balance: number; status: string; student_status: string; }
 
 export default function OutstandingTab() {
   const [report, setReport] = useState<StudentBalance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [filterClass, setFilterClass] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => { loadReport(); }, []);
 
   async function loadReport() {
-    setLoading(true);
-    const [invRes, stuRes, clsRes] = await Promise.all([
-      api.feeInvoices.list(),
-      api.students.list({ status: 'active' }),
-      api.classes.list(),
-    ]);
+    setLoading(true); setLoadFailed(false);
+    let invRes, stuRes, clsRes;
+    try {
+      // Every student, not only current ones: a leaver who still owes money must stay on the list.
+      [invRes, stuRes, clsRes] = await Promise.all([
+        api.feeInvoices.list(),
+        api.students.list(),
+        api.classes.list(),
+      ]);
+    } catch {
+      setLoadFailed(true); setLoading(false);
+      return;
+    }
 
-    const students = stuRes as { id: string; first_name: string; last_name: string; class_group: string | null }[];
+    const students = stuRes as { id: string; first_name: string; last_name: string; class_group: string | null; student_status?: string | null }[];
     const classes = clsRes as { id: string; name: string }[];
     const invoices = invRes as { student: string; amount_due: number; amount_paid: number }[];
 
@@ -47,6 +57,7 @@ export default function OutstandingTab() {
         class_name: classMap.get(student.class_group || '') || '-',
         total_due: due, total_paid: paid, balance,
         status: paid === 0 ? 'unpaid' : 'partial',
+        student_status: student.student_status || 'active',
       });
     }
     rows.sort((a, b) => b.balance - a.balance);
@@ -84,14 +95,18 @@ export default function OutstandingTab() {
           {uniqueClasses.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
         <button onClick={() => { setSearchQuery(''); setFilterClass(''); }} className="text-xs text-brand hover:underline">Clear</button>
+        <button onClick={() => downloadCsv('unpaid-fees.csv', ['Student', 'Class', 'Student status', 'Total due', 'Total paid', 'Balance'],
+          filtered.map(r => [r.student_name, r.class_name, r.student_status, String(r.total_due), String(r.total_paid), String(r.balance)]))}
+          disabled={filtered.length === 0} className="text-xs text-brand hover:underline disabled:opacity-40">Download list</button>
         <p className="text-xs text-muted ml-auto">{filtered.length} of {report.length} students</p>
       </div>
 
       <div className="bg-surface border border-line rounded overflow-x-auto">
         {loading ? <div className="p-8 text-center text-sm text-muted">Loading report…</div>
+        : loadFailed ? <LoadError what="the unpaid fees list" onRetry={loadReport} />
         : filtered.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted">{report.length === 0
-            ? <><CheckCircle2 size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />All fees fully paid!</>
+            ? <><CheckCircle2 size={16} className="inline align-[-3px] mr-1" aria-hidden="true" />Nobody owes anything on the bills made so far.</>
             : 'No students match your filter.'}</div>
         ) : (
           <table className="w-full text-xs">
@@ -107,7 +122,7 @@ export default function OutstandingTab() {
               {filtered.map((r, i) => (
                 <tr key={r.student_id} className="hover:bg-page border-t border-line">
                   <td className="px-4 py-3 text-muted">{i + 1}</td>
-                  <td className="px-4 py-3 font-semibold">{r.student_name}</td>
+                  <td className="px-4 py-3 font-semibold">{r.student_name}{r.student_status !== 'active' && <span className="ml-2 text-xs font-normal text-muted capitalize">({r.student_status})</span>}</td>
                   <td className="px-4 py-3 text-muted">{r.class_name}</td>
                   <td className="px-4 py-3">₦{r.total_due.toLocaleString()}</td>
                   <td className="px-4 py-3 text-brand">₦{r.total_paid.toLocaleString()}</td>

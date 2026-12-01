@@ -2,19 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
+import { LoadError } from '@/components/load-error';
 
 interface Attendance { status: string; date: string; }
 
 export default function StudentAttendancePage() {
   const [records, setRecords] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    api.attendance.list().then(d => {
-      setRecords(Array.isArray(d) ? d as Attendance[] : []);
-      setLoading(false);
-    });
-  }, []);
+  const load = () => {
+    setLoading(true); setFailed(false);
+    api.attendance.list()
+      .then(d => setRecords(Array.isArray(d) ? d as Attendance[] : []))
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
 
   const present = records.filter(r => r.status === 'present').length;
   const late = records.filter(r => r.status === 'late').length;
@@ -22,6 +26,7 @@ export default function StudentAttendancePage() {
   const rate = records.length > 0 ? Math.round((present / records.length) * 100) : 0;
 
   if (loading) return <div className="text-sm text-muted p-8">Loading attendance…</div>;
+  if (failed) return <LoadError what="your attendance" onRetry={load} />;
 
   return (
     <div>

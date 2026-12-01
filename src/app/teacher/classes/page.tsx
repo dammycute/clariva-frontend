@@ -289,7 +289,7 @@ ${sheets}`);
             onClick={() => { setImportCsv(''); setImportFileName(''); setImportResult(null); setShowImport(true); }}
             disabled={!selected}
           >
-            <Upload size={15} /> Import CSV
+            <Upload size={15} /> Import from spreadsheet
           </Button>
           <Button variant="secondary" onClick={() => printSlips(issued, currentClass?.name ?? 'Class')} disabled={issued.length === 0}>
             <Printer size={15} /> Print slips
@@ -410,7 +410,7 @@ ${sheets}`);
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowAdd(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div className="bg-surface rounded w-[520px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">Add a student to {currentClass?.name}</h2>
@@ -462,7 +462,7 @@ ${sheets}`);
       )}
 
       {showImport && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowImport(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div className="bg-surface rounded w-[560px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">Import students into {currentClass?.name}</h2>

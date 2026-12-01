@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
+import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
 
@@ -16,12 +17,15 @@ export default function TeacherDashboard() {
   const router = useRouter();
   const [stats, setStats] = useState({ classes: 0, students: 0, subjects: 0, examSessions: 0, avgScore: 0 });
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     auth.me().then(user => {
       if (user.role !== 'teacher') { router.push('/login'); return; }
     }).catch(() => router.push('/login'));
 
+    setLoading(true); setFailed(false);
     (async () => {
       try {
         const cls = await api.classes.list({ teacher_id: 'me' });
@@ -49,11 +53,11 @@ export default function TeacherDashboard() {
               avgScore: sessions.length > 0 ? Math.round((total / sessions.length) * 100) / 100 : 0,
             }));
           }
-        } catch { /* */ }
-      } catch { /* */ }
+        } catch { /* exam figures are optional */ }
+      } catch { setFailed(true); }
       finally { setLoading(false); }
     })();
-  }, [router]);
+  }, [router, attempt]);
 
   return (
     <div className="max-w-[1120px]">
@@ -62,20 +66,21 @@ export default function TeacherDashboard() {
         <p className="text-[13px] text-muted mt-1">Your classes, students and exams.</p>
       </header>
 
-      <SummaryStrip className="mb-6">
+      {failed && <LoadError what="your classes and students" onRetry={() => setAttempt(a => a + 1)} />}
+      {!failed && <SummaryStrip className="mb-6">
         {loading ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />) : (
           <>
             <Stat label="Classes" value={stats.classes} />
             <Stat label="Students" value={stats.students.toLocaleString()} />
             <Stat label="Subjects" value={stats.subjects} />
             <Stat
-              label="CBT sessions"
+              label="Online exam attempts"
               value={stats.examSessions}
               note={stats.examSessions > 0 ? `average score ${stats.avgScore}` : undefined}
             />
           </>
         )}
-      </SummaryStrip>
+      </SummaryStrip>}
 
       <Panel title="Where to work">
         <LinkList items={WORK} />

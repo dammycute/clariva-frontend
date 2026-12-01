@@ -68,8 +68,8 @@ export default function BursaryDashboard() {
                         <td className="px-4 py-2.5 text-ink">{item.name}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums">{naira(item.total_due)}</td>
                         <td className="px-4 py-2.5 text-right tabular-nums">{naira(item.total_paid)}</td>
-                        <td className={`px-4 py-2.5 text-right tabular-nums font-medium ${item.outstanding > 0 ? 'text-danger' : 'text-success'}`}>
-                          {item.outstanding > 0 ? naira(item.outstanding) : 'Paid'}
+                        <td className={`px-4 py-2.5 text-right tabular-nums font-medium ${item.outstanding > 0 ? 'text-danger' : item.total_due > 0 ? 'text-success' : 'text-muted'}`}>
+                          {item.outstanding > 0 ? naira(item.outstanding) : item.total_due > 0 ? 'Paid' : 'Nothing charged'}
                         </td>
                       </tr>
                     ))}

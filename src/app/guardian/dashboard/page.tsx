@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { auth, portal } from '@/lib/api';
+import { ApiError, auth, portal } from '@/lib/api';
+import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Section, Figure } from '@/components/ui/report';
@@ -36,21 +37,25 @@ export default function GuardianDashboard() {
       .catch(() => {});
   }, []);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     const token = auth.getToken();
     if (!token) {
       router.push('/guardian');
       return;
     }
+    setLoading(true); setLoadFailed(false);
     portal.children()
-      .then(data => {
-        setChildren(data as unknown as ChildData[]);
-        setLoading(false);
+      .then(data => setChildren(data as unknown as ChildData[]))
+      // Only a real sign-out sends the parent to sign in. A bad network says so and offers a retry.
+      .catch(err => {
+        if (err instanceof ApiError && err.status === 401) router.push('/guardian');
+        else setLoadFailed(true);
       })
-      .catch(() => {
-        router.push('/guardian');
-      });
-  }, [router]);
+      .finally(() => setLoading(false));
+  }, [router, attempt]);
 
   const handleLogout = () => {
     auth.logout();
@@ -80,6 +85,17 @@ export default function GuardianDashboard() {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <div className="min-h-dvh bg-page">
+        <main className="max-w-3xl mx-auto px-6 py-8">
+          {header}
+          <LoadError what="your children's records" onRetry={() => setAttempt(a => a + 1)} />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-page">
       {guide && <Walkthrough role="parent" onClose={() => setGuide(false)} />}
@@ -98,7 +114,7 @@ export default function GuardianDashboard() {
         </div>
 
         {children.length === 0 && (
-          <p className="text-sm text-muted border-t border-line pt-6">No children are linked to your account yet. Ask the school to link your phone number to your child&apos;s record.</p>
+          <p className="text-sm text-muted border-t border-line pt-6">No children are linked to your account yet. No child is linked yet. Give the school your child&apos;s admission number.</p>
         )}
 
         {children.length > 1 && (
