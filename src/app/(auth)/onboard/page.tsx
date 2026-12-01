@@ -5,7 +5,11 @@ import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, api } from '@/lib/api';
-import { blocksForStudents, naira, placesForBlocks, priceForStudents } from '@/lib/billing';
+import {
+  billing, blocksForStudents, naira, placesForBlocks, priceForStudents, rememberPaymentError,
+  type BillingStatus,
+} from '@/lib/billing';
+import { useStartPayment } from '@/lib/use-start-payment';
 import { Pencil } from 'lucide-react';
 import { AuthShell, FormError } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
@@ -132,6 +136,15 @@ export default function OnboardPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState<{ portalUrl: string } | null>(null);
 
+  // Paying for the first term happens here, not on a second screen.
+  const { busy: paying, start: startPay } = useStartPayment();
+  const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
+
+  useEffect(() => {
+    if (!success) return;
+    billing.status().then(setBillingStatus).catch(() => undefined);
+  }, [success]);
+
   // load states on mount
   useEffect(() => {
     api.locations.states.list().then(d => setStates(d as { id: number; name: string }[])).catch(() => {});
@@ -231,6 +244,19 @@ export default function OnboardPage() {
     finally { setLoading(false); }
   };
 
+  /** Pay the first term, or let Billing say why it cannot be paid for yet. */
+  const payForTerm = async () => {
+    if (!billingStatus || !billingStatus.enforce || !billingStatus.can_pay) {
+      router.push('/dashboard/billing');
+      return;
+    }
+    const result = await startPay(billingStatus.state === 'pending' ? 'new' : 'renewal');
+    if (result && !result.ok) {
+      rememberPaymentError(result.message);
+      router.push('/dashboard/billing');
+    }
+  };
+
   const portalUrl = `https://${form.subdomain || 'your-school'}.clarriva.com`;
 
   const quotedStudents = Number(form.students) || 0;
@@ -249,8 +275,8 @@ export default function OnboardPage() {
         </p>
         <p className="font-mono text-sm text-ink break-all border-y border-line py-3 mb-6">{success.portalUrl}</p>
         <div className="space-y-3">
-          <Button onClick={() => router.push('/dashboard/billing')} className="w-full">
-            Pay for this term
+          <Button onClick={payForTerm} disabled={paying} className="w-full">
+            {paying ? 'Opening Paystack…' : 'Pay for this term'}
           </Button>
           <Button
             variant="secondary"

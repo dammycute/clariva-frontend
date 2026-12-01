@@ -137,6 +137,62 @@ export const billing = {
     ),
 };
 
+export type PayKind = 'new' | 'renewal' | 'upgrade';
+
+/**
+ * Where Paystack sends the payer back: the Billing page, which confirms the payment and shows
+ * the new dates. The server only allows our own websites (see `safe_callback`).
+ */
+export const paymentReturnUrl = () => `${window.location.origin}/dashboard/billing`;
+
+export type PaymentStart = { ok: true; url: string } | { ok: false; message: string };
+
+/**
+ * Start a payment and return the address Paystack gave us. The server works out the amount, so
+ * nothing here sends a price. The Billing page, the notice bar and the sign-up screen all use
+ * this one function, so the three buttons cannot drift apart.
+ */
+export async function startPayment(kind: PayKind, students?: number): Promise<PaymentStart> {
+  try {
+    const payload: { kind: PayKind; callback_url: string; students?: number } = {
+      kind, callback_url: paymentReturnUrl(),
+    };
+    if (kind === 'upgrade') payload.students = students;
+    const started = await billing.initialize(payload);
+    if (!started.authorization_url) {
+      return { ok: false, message: 'Paystack did not return a payment link. Try again.' };
+    }
+    return { ok: true, url: started.authorization_url };
+  } catch (err) {
+    // `request()` has already put the server's reason on screen; the caller keeps it visible.
+    return {
+      ok: false,
+      message: err instanceof Error && err.message ? err.message : 'Could not start the payment. Try again.',
+    };
+  }
+}
+
+/** Leave this page for Paystack. Kept separate so a test can watch where the browser goes. */
+export function goToPaystack(url: string) {
+  window.location.assign(url);
+}
+
+const PAY_ERROR_KEY = 'clarriva:pay-error';
+
+/** Hold the reason a payment could not start, for the Billing page the person is sent to. */
+export function rememberPaymentError(message: string) {
+  try { sessionStorage.setItem(PAY_ERROR_KEY, message); } catch { /* the toast still showed it */ }
+}
+
+/** Read that reason once, so it is not repeated on the next visit. */
+export function takePaymentError(): string {
+  try {
+    const message = sessionStorage.getItem(PAY_ERROR_KEY) || '';
+    if (message) sessionStorage.removeItem(PAY_ERROR_KEY);
+    return message;
+  } catch { return ''; }
+}
+
 export const billingAdmin = {
   payments: (school?: string) =>
     list<Payment>(`/billing/admin/payments/?page_size=100${school ? `&school=${school}` : ''}`),

@@ -152,7 +152,7 @@ function goToPasswordChange() {
  * Roles that can open the billing page. Everyone else gets the plain lapsed page. The principal
  * is not listed: the route guard keeps principals out of /dashboard, which would loop.
  */
-const BILLING_ROLES = ['school_admin', 'admin_officer'];
+export const BILLING_ROLES = ['school_admin', 'admin_officer'];
 
 /**
  * 402 means the school has to pay before it can go on. Admins are sent to the billing page;
