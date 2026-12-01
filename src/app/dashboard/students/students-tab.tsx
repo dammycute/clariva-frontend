@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { api, request } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { PromoteDialog } from './promote-dialog';
 import Link from 'next/link';
 import { Search, Download, Upload, ChevronUp, Eye, Pencil, X, Check } from 'lucide-react';
 
@@ -35,9 +36,6 @@ export default function StudentsTab() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showPromote, setShowPromote] = useState(false);
-  const [promoteSource, setPromoteSource] = useState('');
-  const [promoteTarget, setPromoteTarget] = useState('');
-  const [promoting, setPromoting] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importClass, setImportClass] = useState('');
   const [importCsv, setImportCsv] = useState('');
@@ -277,54 +275,7 @@ export default function StudentsTab() {
       )}
 
       {showPromote && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowPromote(false)}>
-          <div className="bg-surface rounded w-[460px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Promote Students</h2>
-              <button onClick={() => setShowPromote(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="p-5 space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1">From class</label>
-                <select value={promoteSource} onChange={e => setPromoteSource(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                  <option value="">Select source class</option>
-                  {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted mb-1">To class</label>
-                <select value={promoteTarget} onChange={e => setPromoteTarget(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                  <option value="">Select target class</option>
-                  {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              {promoteSource && promoteTarget && (
-                <p className="text-xs text-muted">
-                  {students.filter(s => String(s.class_group) === promoteSource && s.student_status === 'active').length} active students will be promoted.
-                </p>
-              )}
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowPromote(false)} className="text-sm px-4 py-2 rounded border border-line bg-surface hover:bg-surface-2">Cancel</button>
-                <button onClick={async () => {
-                  if (!promoteSource || !promoteTarget) return;
-                  setPromoting(true);
-                  try {
-                    const ids = students.filter(s => String(s.class_group) === promoteSource).map(s => s.id);
-                    await request('POST', '/students/promote/', { student_ids: ids, target_class_id: promoteTarget });
-                    setShowPromote(false);
-                    loadData();
-                  } catch { /* the reason is already shown */ }
-                  finally { setPromoting(false); }
-                }} disabled={!promoteSource || !promoteTarget || promoting}
-                  className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:bg-brand disabled:opacity-50">
-                  {promoting ? 'Promoting…' : `Promote to ${classes.find(c => c.id === promoteTarget)?.name || ''}`}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <PromoteDialog classes={classes} roster={students} onClose={() => setShowPromote(false)} onChanged={loadData} />
       )}
 
       {showModal && (

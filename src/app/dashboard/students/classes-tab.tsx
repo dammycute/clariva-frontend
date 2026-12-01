@@ -110,7 +110,9 @@ export default function ClassesTab() {
   }
 
   async function handleDelete(id: string) {
-    await api.classes.delete(id);
+    try {
+      await api.classes.delete(id);
+    } catch { /* request() shows why, for example that the class has students */ }
     setConfirm(null);
     loadClasses();
   }
