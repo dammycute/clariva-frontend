@@ -1,9 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api, auth } from '@/lib/api';
 
-interface Grade { id: string; student: string; student_name: string; subject: string; term: string; academic_year: string; scores: Record<string, number>; total: number | null; grade: string | null; }
+const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
+
+interface Grade {
+  id: string; student: string; student_name: string; subject: string; term: string; academic_year: string;
+  ca1: number | null; ca2: number | null; assignment: number | null; exam: number | null;
+  total: number | null; grade: string | null;
+}
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
@@ -23,6 +29,11 @@ function calcGrade(total: number, maxPossible: number, boundaries: { name: strin
 
 const fullName = (s: { first_name: string; last_name: string }) => `${s.first_name} ${s.last_name}`.trim();
 
+const markOf = (g: Grade, key: string): number | null => {
+  const marks: Record<string, number | null> = { ca1: g.ca1, ca2: g.ca2, assignment: g.assignment, exam: g.exam };
+  return marks[key] ?? null;
+};
+
 export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) {
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -36,9 +47,12 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   const [selectedSubject, setSelectedSubject] = useState('');
   const [term, setTerm] = useState('1st Term');
   const [academicYear, setAcademicYear] = useState('2025/2026');
-  const [scores, setScores] = useState<Record<string, Record<string, string>>>({});
+  const [marks, setMarks] = useState<Record<string, Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState<string[]>([]);
+  // Marks typed for a student whose save failed, so the reload does not wipe them.
+  const keepTyped = useRef<Record<string, Record<string, string>>>({});
 
   async function loadAll() {
     setLoading(true);
@@ -68,7 +82,9 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   }
   useEffect(() => { loadAll(); }, []);
 
-  const activeComponents = (grading?.components || []).filter(c => c.enabled !== false);
+  const activeComponents = (grading?.components || []).filter(
+    c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
+  );
   const totalMaxPossible = activeComponents.reduce((sum, c) => sum + c.max, 0);
 
   const selectedCls = clsList.find(c => String(c.id) === selectedClass);
@@ -78,72 +94,100 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
 
   useEffect(() => {
     if (!selectedSubject || !term) return;
-    const existing = existingGrades.filter(g => g.subject === selectedSubject && g.term === term);
+    const existing = existingGrades.filter(
+      g => g.subject === selectedSubject && g.term === term && g.academic_year === academicYear,
+    );
     const map: Record<string, Record<string, string>> = {};
     for (const g of existing) {
       const entry: Record<string, string> = {};
       for (const comp of activeComponents) {
-        entry[comp.key] = g.scores?.[comp.key] != null ? String(g.scores[comp.key]) : '';
+        const value = markOf(g, comp.key);
+        entry[comp.key] = value != null ? String(value) : '';
       }
       map[g.student] = entry;
     }
-    setScores(map);
-  }, [selectedClass, selectedSubject, term, existingGrades, grading]);
+    for (const [studentId, entry] of Object.entries(keepTyped.current)) {
+      map[studentId] = { ...(map[studentId] || {}), ...entry };
+    }
+    setMarks(map);
+  }, [selectedClass, selectedSubject, term, academicYear, existingGrades, grading]);
 
-  function updateScore(studentId: string, field: string, value: string) {
-    setScores(prev => ({
+  function updateMark(studentId: string, field: string, value: string) {
+    setMarks(prev => ({
       ...prev,
       [studentId]: { ...(prev[studentId] || {}), [field]: value },
     }));
   }
 
-  function getTotal(studentId: string): number {
-    const s = scores[studentId];
+  /** Empty boxes stay empty (a blank mark is not a zero). */
+  function enteredTotal(studentId: string): number {
+    const s = marks[studentId];
     if (!s) return 0;
     return activeComponents.reduce((sum, comp) => sum + (parseFloat(s[comp.key]) || 0), 0);
   }
 
   function getGradeValue(studentId: string): string {
-    return calcGrade(getTotal(studentId), totalMaxPossible, grading?.grade_boundaries || []);
+    return calcGrade(enteredTotal(studentId), totalMaxPossible, grading?.grade_boundaries || []);
+  }
+
+  function isBlank(value: string | undefined): boolean {
+    return value == null || value.trim() === '';
   }
 
   async function handleSave() {
     setMessage('');
+    setFailed([]);
     setSaving(true);
     let saved = 0;
+    const problems: string[] = [];
     try {
       for (const student of classStudents) {
-        const s = scores[student.id];
+        const s = marks[student.id];
         if (!s) continue;
-        const scoresObj: Record<string, number> = {};
-        let total = 0;
+        const existing = existingGrades.find(
+          g => g.student === student.id && g.subject === selectedSubject
+            && g.term === term && g.academic_year === academicYear,
+        );
+        if (!existing && activeComponents.every(comp => isBlank(s[comp.key]))) continue;
+
+        const payload: Record<string, unknown> = {
+          student: student.id, subject: selectedSubject, term, academic_year: academicYear,
+        };
         for (const comp of activeComponents) {
-          const val = parseFloat(s[comp.key]) || 0;
-          scoresObj[comp.key] = val;
-          total += val;
-        }
-        if (total === 0 && activeComponents.every(comp => !s[comp.key])) continue;
-        const gradeLetter = calcGrade(total, totalMaxPossible, grading?.grade_boundaries || []);
-
-        const enrollments = await api.studentSubjects.list({ student_id: student.id, subject_id: selectedSubject });
-        if (enrollments.length === 0) {
-          await api.studentSubjects.create({
-            student: student.id,
-            subject: selectedSubject,
-            academic_year: academicYear,
-          } as Record<string, unknown>);
+          payload[comp.key] = isBlank(s[comp.key]) ? null : Number(s[comp.key]);
         }
 
-        const existing = existingGrades.find(g => g.student === student.id && g.subject === selectedSubject && g.term === term);
-        const payload = { student: student.id, subject: selectedSubject, term, academic_year: academicYear, scores: scoresObj, total, grade: gradeLetter };
-        if (existing) {
-          await api.grades.update(existing.id, payload as unknown as Partial<Grade>);
-        } else {
-          await api.grades.create(payload as unknown as Partial<Grade>);
+        try {
+          // Keep the student's subject list in step, as before.
+          const enrollments = await api.studentSubjects.list({ student_id: student.id, subject_id: selectedSubject });
+          if (enrollments.length === 0) {
+            await api.studentSubjects.create({
+              student: student.id,
+              subject: selectedSubject,
+              academic_year: academicYear,
+            } as Record<string, unknown>);
+          }
+
+          // The server checks the mark limits and works out the total and grade.
+          if (existing) {
+            await api.grades.update(existing.id, payload as unknown as Partial<Grade>);
+          } else {
+            await api.grades.create(payload as unknown as Partial<Grade>);
+          }
+          delete keepTyped.current[student.id];
+          saved++;
+        } catch (err) {
+          const why = err instanceof Error ? err.message : 'refused';
+          keepTyped.current[student.id] = { ...(marks[student.id] || {}) };
+          problems.push(`${fullName(student)} (${why})`);
         }
-        saved++;
       }
-      setMessage(`Saved ${saved} grade${saved !== 1 ? 's' : ''}.`);
+      if (problems.length > 0) {
+        setFailed(problems);
+        setMessage(`Saved ${saved} grade${saved !== 1 ? 's' : ''}. ${problems.length} not saved.`);
+      } else {
+        setMessage(`Saved ${saved} grade${saved !== 1 ? 's' : ''}.`);
+      }
       const gdRes = await api.grades.list();
       setExistingGrades(gdRes as Grade[]);
       onRefresh();
@@ -157,7 +201,8 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   return (
     <div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); }}
+        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); keepTyped.current = {}; }}
+          aria-label="Class"
           className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none">
           <option value="">Select class</option>
           {YEAR_GROUPS.map(yg => (
@@ -169,17 +214,18 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
           ))}
         </select>
         {ygSubjects.length > 0 && (
-          <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)}
+          <select value={selectedSubject} onChange={e => { setSelectedSubject(e.target.value); keepTyped.current = {}; }}
+            aria-label="Subject"
             className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none">
             <option value="">Select subject</option>
             {ygSubjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         )}
-        <select value={term} onChange={e => setTerm(e.target.value)}
+        <select value={term} onChange={e => setTerm(e.target.value)} aria-label="Term"
           className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none">
           {TERMS.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <input value={academicYear} onChange={e => setAcademicYear(e.target.value)}
+        <input value={academicYear} onChange={e => setAcademicYear(e.target.value)} aria-label="Academic year"
           className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none w-[130px]" />
         {selectedSubject && (
           <button onClick={handleSave} disabled={saving || classStudents.length === 0}
@@ -190,8 +236,17 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       </div>
 
       {message && (
-        <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Saved') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>
+        <div className={`px-4 py-2 rounded text-xs mb-3 ${failed.length > 0 ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>
           {message}
+        </div>
+      )}
+
+      {failed.length > 0 && (
+        <div className="bg-danger-soft border border-danger/30 rounded p-3 mb-3 text-xs text-danger">
+          <p className="font-semibold mb-1">These students were not saved:</p>
+          <ul className="list-disc pl-5 space-y-0.5">
+            {failed.map(name => <li key={name}>{name}</li>)}
+          </ul>
         </div>
       )}
 
@@ -211,12 +266,20 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
         </div>
       )}
 
+      {!loading && activeComponents.length === 0 && !error && (
+        <div className="bg-warning/10 border border-warning/30 text-warning rounded p-4 text-xs mb-4">
+          No marking components are switched on in your grading settings. An administrator must turn them on first.
+        </div>
+      )}
+
       <div className="bg-surface border border-line rounded overflow-x-auto">
         {loading ? <div className="p-8 text-center text-sm text-muted">Loading…</div>
         : !selectedClass ? (
           <div className="p-8 text-center text-sm text-muted">Select a class and subject to enter grades.</div>
         ) : !selectedSubject ? (
           <div className="p-8 text-center text-sm text-muted">{ygSubjects.length === 0 ? 'No subjects for this year group.' : 'Select a subject.'}</div>
+        ) : classStudents.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted">No active students in this class.</div>
         ) : (
           <table className="w-full text-xs">
             <thead>
@@ -231,16 +294,18 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
             </thead>
             <tbody>
               {classStudents.map((student, idx) => {
-                const total = getTotal(student.id);
+                const total = enteredTotal(student.id);
                 const gradeLetter = getGradeValue(student.id);
-                const s = scores[student.id] || {};
+                const s = marks[student.id] || {};
                 return (
                   <tr key={student.id} className="hover:bg-page border-t border-line">
                     <td className="px-4 py-2 text-muted">{idx + 1}</td>
                     <td className="px-4 py-2 font-semibold">{fullName(student)}</td>
                     {activeComponents.map(comp => (
                       <td key={comp.key} className="px-2 py-2">
-                        <input type="number" min="0" max={comp.max} value={s[comp.key] || ''} onChange={e => updateScore(student.id, comp.key, e.target.value)}
+                        <input type="number" min="0" max={comp.max} value={s[comp.key] || ''}
+                          aria-label={`${comp.label} for ${fullName(student)}`}
+                          onChange={e => updateMark(student.id, comp.key, e.target.value)}
                           className="w-full px-2 py-1.5 rounded border border-line text-center text-sm outline-none focus:border-brand" />
                       </td>
                     ))}
