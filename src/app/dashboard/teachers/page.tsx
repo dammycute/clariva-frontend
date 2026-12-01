@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { api, auth, ApiError } from '@/lib/api';
+import { api, request, ApiError } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
@@ -63,9 +63,10 @@ export default function StaffPage() {
 
   async function loadStaff() {
     setLoading(true);
-    const data = await api.staff.list();
-    setStaff(data as Staff[]);
-    setLoading(false);
+    try {
+      setStaff(await api.staff.list() as Staff[]);
+    } catch { /* request() has shown why; the list on screen stays as it was */ }
+    finally { setLoading(false); }
   }
 
   const filtered = staff.filter(s => {
@@ -125,41 +126,26 @@ export default function StaffPage() {
     } finally { setSaving(false); }
   }
 
-  async function resetPassword(s: Staff) {
-    setCreating(s.id);
+  /** Makes or resets a staff login. request() shows the server's reason when it refuses. */
+  async function newPassword(id: string): Promise<boolean> {
+    setCreating(id);
     try {
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/${s.id}/create_account/`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token ?? ''}` },
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Failed'); return; }
-      setCreds(data);
-    } catch { toast.error('Failed to reset password'); }
+      setCreds(await request<{ email: string; password: string }>('POST', `/staff/${id}/create_account/`));
+      return true;
+    } catch { return false; }
     finally { setCreating(null); }
   }
 
   async function toggleStatus(s: Staff) {
     const newStatus = s.status === 'active' ? 'inactive' : 'active';
-    await api.staff.update(s.id, { status: newStatus } as Partial<Staff>);
+    try {
+      await api.staff.update(s.id, { status: newStatus } as Partial<Staff>);
+    } catch { return; /* request() has shown why */ }
     loadStaff();
   }
 
   async function createAccount(id: string) {
-    setCreating(id);
-    try {
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/${id}/create_account/`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token ?? ''}` },
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Failed to create account'); return; }
-      setCreds(data);
-      loadStaff();
-    } catch { toast.error('Failed to create account'); }
-    finally { setCreating(null); }
+    if (await newPassword(id)) loadStaff();
   }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
@@ -168,17 +154,11 @@ export default function StaffPage() {
     setImporting(true);
     try {
       const text = await file.text();
-      const token = auth.getToken();
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'}/staff/import_csv/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token ?? ''}` },
-        body: JSON.stringify({ csv: text }),
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.error || 'Import failed'); return; }
-      setImportResult(data);
+      setImportResult(await request<NonNullable<typeof importResult>>('POST', '/staff/import_csv/', { csv: text }));
       loadStaff();
-    } catch { toast.error('Failed to import CSV'); }
+    } catch (err) {
+      if (!(err instanceof ApiError)) toast.error('Failed to import CSV');
+    }
     finally { setImporting(false); if (fileRef.current) fileRef.current.value = ''; }
   }
 
@@ -270,7 +250,7 @@ export default function StaffPage() {
                       {s.has_account ? (
                         <div className="flex items-center gap-1">
                           <span className="text-brand text-xs font-semibold inline-flex items-center gap-0.5"><Check size={16} aria-hidden="true" /> Active</span>
-                          <button onClick={() => resetPassword(s)} disabled={creating === s.id}
+                          <button onClick={() => newPassword(s.id)} disabled={creating === s.id}
                             className="text-xs px-1.5 py-0.5 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50">
                             {creating === s.id ? '…' : 'Reset'}
                           </button>

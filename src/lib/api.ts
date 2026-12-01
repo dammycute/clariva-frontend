@@ -168,11 +168,8 @@ function handleBillingBlock(path: string) {
   window.location.assign(target);
 }
 
-async function request<T = unknown>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+/** Sends one request: renews an expired sign-in, shows the error and throws when it fails. */
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const isFormData = body instanceof FormData;
   const headers: Record<string, string> = {};
   if (!isFormData) headers['Content-Type'] = 'application/json';
@@ -234,7 +231,15 @@ async function request<T = unknown>(
     if (res.status !== 402 && !mustChange) toast.error(msg);
     throw new ApiError(msg, res.status, fields, code);
   }
+  return res;
+}
 
+async function request<T = unknown>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await send(method, path, body);
   if (res.status === 204) return undefined as T;
   return res.json();
 }
@@ -412,12 +417,7 @@ export const api = {
       if (replace) fd.append('replace', 'true');
       return request('POST', `/exams/exams/${examId}/upload_questions/`, fd);
     },
-    downloadTemplate: () => {
-      const token = getToken();
-      return fetch(`${API_BASE}/exams/exams/question_template/`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-    },
+    downloadTemplate: () => send('GET', '/exams/exams/question_template/'),
     startExam: (examId: string | number) =>
       request<{
         session_id: string; time_remaining: number | null; questions: unknown[];
