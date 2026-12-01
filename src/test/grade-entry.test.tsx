@@ -16,6 +16,7 @@ const request = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
+    schools: { get: () => Promise.resolve({ current_term: '1st Term', current_academic_year: '2025/2026' }) },
     subjects: { list: () => Promise.resolve([{ id: 's1', name: 'Maths', year_group: 'JSS1' }]) },
     classes: {
       list: () => Promise.resolve([

@@ -8,6 +8,7 @@ import { api, request } from '@/lib/api';
 import { SummaryStrip, Stat, StatSkeleton, Panel } from '@/components/ui/summary';
 import { Button } from '@/components/ui/button';
 import { BackupDialog } from '@/components/backup-dialog';
+import { ResetOwnerPassword } from '@/components/reset-owner-password';
 import {
   PLANS, TERMS, TONE_CLASS, dateTime, naira, shortDate, trialState, type AdminSchool,
 } from '@/lib/admin';
@@ -238,6 +239,8 @@ export default function ConsoleSchoolDetail() {
           {message}
         </div>
       )}
+
+      <ResetOwnerPassword schoolId={id} adminEmails={people.filter(p => p.role === 'school_admin').map(p => p.email)} />
 
       <SummaryStrip className="mb-6">
         <Stat

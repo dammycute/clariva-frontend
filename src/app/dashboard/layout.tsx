@@ -5,7 +5,7 @@ import { BillingBanner } from '@/components/billing-banner';
 import type { NavSection } from '@/components/sidebar';
 import {
   LayoutDashboard, Users, School, CheckCircle2, UserCog, FileText, Calendar,
-  MonitorCheck, Banknote, Megaphone, ClipboardList, Settings, HardDrive, CreditCard,
+  MonitorCheck, Banknote, ClipboardList, Settings, HardDrive, CreditCard,
 } from 'lucide-react';
 
 const icon = { size: 16, strokeWidth: 1.75 } as const;
@@ -27,7 +27,6 @@ const NAV: NavSection[] = [
   ]},
   { section: 'School', items: [
     { label: 'Staff', href: '/dashboard/teachers', icon: <UserCog {...icon} /> },
-    { label: 'Communications', href: '/dashboard/comms', icon: <Megaphone {...icon} /> },
   ]},
   { section: 'Admin', items: [
     { label: 'Billing', href: '/dashboard/billing', icon: <CreditCard {...icon} /> },

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { api, auth } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Printer } from 'lucide-react';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 interface GradeEntry {
   subject: string;
@@ -42,14 +43,14 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
   const [releasing, setReleasing] = useState(false);
 
   const [selectedClass, setSelectedClass] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
   const [previewCard, setPreviewCard] = useState<ReportCard | null>(null);
   const [components, setComponents] = useState<{ key: string; label: string; max: number; enabled: boolean }[]>([]);
 
   const printRef = useRef<HTMLDivElement>(null);
 
   async function loadAll() {
+    if (!term || !academicYear) return;
     setLoading(true);
     const params: Record<string, string> = { term, academic_year: academicYear };
     if (selectedClass) params.class_id = selectedClass;

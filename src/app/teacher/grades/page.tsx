@@ -2,6 +2,10 @@
 import { useState, useEffect } from 'react';
 import { api, auth, request } from '@/lib/api';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
+import { TERM_NAMES, useSchoolTerm } from '@/lib/use-school-term';
+import { markProblem } from '@/lib/mark-check';
+import { TermLoadError } from '@/components/term-error';
+import ConfirmDialog from '@/components/confirm-dialog';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 type MarkKey = typeof MARK_KEYS[number];
@@ -12,7 +16,7 @@ interface Student { id: string; first_name: string; last_name: string; admission
 interface Grade {
   id?: string; student: string; subject: string;
   ca1: number | null; ca2: number | null; assignment: number | null; exam: number | null;
-  total: number | null; grade: string | null; results_status?: string;
+  total: number | null; grade: string | null; results_status?: string; rejection_note?: string | null;
 }
 interface GradeConfig { components: { key: string; label: string; max: number; enabled: boolean }[]; }
 
@@ -22,6 +26,10 @@ const blankGrade = (student: string, subject: string): Grade => ({
   student, subject, ca1: null, ca2: null, assignment: null, exam: null,
   total: null, grade: null, results_status: 'draft',
 });
+
+const STATUS_WORDS: Record<string, string> = {
+  submitted: 'Waiting for approval', approved: 'Approved', rejected: 'Sent back',
+};
 
 const markOf = (g: Grade, key: string): number | null => {
   const marks: Record<string, number | null> = { ca1: g.ca1, ca2: g.ca2, assignment: g.assignment, exam: g.exam };
@@ -37,8 +45,10 @@ export default function TeacherGradesPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [grades, setGrades] = useState<Record<string, Grade>>({});
   const [saving, setSaving] = useState(false);
-  const [term] = useState('1st Term');
-  const [academicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear, failed: termFailed, retry: retryTerm } = useSchoolTerm();
+  // What was typed, exactly as typed, for boxes changed since the last save.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [leaveAsk, setLeaveAsk] = useState<(() => void) | null>(null);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -48,6 +58,21 @@ export default function TeacherGradesPage() {
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
   const clampMap = Object.fromEntries(components.map(c => [c.key, c.max]));
+  const dirty = Object.keys(typed).length > 0;
+  const problems = Object.entries(typed).filter(([k, text]) => markProblem(text, clampMap[k.split(':')[1]] ?? 100));
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  /** Changing class, subject or term with unsaved marks asks first. */
+  function guarded(change: () => void) {
+    if (dirty) setLeaveAsk(() => change);
+    else change();
+  }
 
   useEffect(() => {
     (async () => {
@@ -80,7 +105,8 @@ export default function TeacherGradesPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedClass || !selectedSubject) { setStudents([]); return; }
+    if (!selectedClass || !selectedSubject || !term || !academicYear) { setStudents([]); return; }
+    setTyped({});
     (async () => {
       const stu = await api.students.list({ class_id: selectedClass, status: 'active' }) as Student[];
       setStudents(stu);
@@ -98,7 +124,12 @@ export default function TeacherGradesPage() {
     })();
   }, [selectedClass, selectedSubject, term, academicYear]);
 
-  async function saveAll() {
+  async function saveAll(): Promise<boolean> {
+    if (problems.length > 0) {
+      setSaveFailed(true);
+      setMessage('Some marks are not valid. Fix the boxes marked in red, then save.');
+      return false;
+    }
     setSaving(true); setMessage(''); setFailed([]); setSaveFailed(false);
     const rows: GradeSaveRow[] = [];
     for (const s of students) {
@@ -119,8 +150,9 @@ export default function TeacherGradesPage() {
           const student = students.find(s => s.id === id);
           return `${student ? fullName(student) : 'A student'} (${why})`;
         }));
-        return;                      // no reload: what was typed stays on the screen
+        return false;                // no reload: what was typed stays on the screen
       }
+      setTyped({});
       try {
         const gr = await api.grades.list({
           subject: selectedSubject, class_id: selectedClass, term, academic_year: academicYear,
@@ -132,6 +164,7 @@ export default function TeacherGradesPage() {
       } catch {
         setMessage(`${result.message} The list could not be refreshed, so reload the page.`);
       }
+      return true;
     } finally {
       setSaving(false);
     }
@@ -140,18 +173,23 @@ export default function TeacherGradesPage() {
   async function submitToPrincipal() {
     if (!selectedClass || !selectedSubject) return;
     setMessage('');
+    // Only saved marks can be sent, so anything typed since the last save is saved first.
+    if (dirty && !(await saveAll())) return;
     try {
       const data = await request<{ submitted: number }>('POST', '/grades/submit_class/', {
         class_id: selectedClass, term, academic_year: academicYear, subject_id: selectedSubject,
       });
-      setMessage(`Submitted ${data.submitted} grade(s) for principal review.`);
+      setMessage(`Sent ${data.submitted} mark${data.submitted === 1 ? '' : 's'} to the principal for approval.`);
+      setGrades(prev => Object.fromEntries(Object.entries(prev).map(([id, g]) =>
+        [id, g.results_status !== 'approved' && g.id ? { ...g, results_status: 'submitted' } : g])));
     } catch (err: unknown) { setMessage(err instanceof Error ? err.message : 'Submit failed'); }
   }
 
   function updateGrade(studentId: string, field: MarkKey, value: string) {
+    setTyped(prev => ({ ...prev, [`${studentId}:${field}`]: value }));
     const g = { ...grades[studentId] };
     const maximum = clampMap[field] ?? 100;
-    const number = value === '' ? null : Math.min(Math.max(Number(value) || 0, 0), maximum);
+    const number = value.trim() !== '' && markProblem(value, maximum) === null ? Number(value) : null;
     g[field] = number;
     const entered = MARK_KEYS.map(key => g[key]).filter((v): v is number => v != null);
     g.total = entered.length > 0 ? entered.reduce((a, b) => a + b, 0) : null;
@@ -165,31 +203,46 @@ export default function TeacherGradesPage() {
     <div>
       <h1 className="text-xl font-semibold text-ink mb-1">Grade Entry</h1>
       <p className="text-xs text-muted mb-5">Enter grades for your subjects</p>
+      {termFailed && <TermLoadError onRetry={retryTerm} />}
 
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} aria-label="Subject"
+        <select value={term} onChange={e => guarded(() => setTerm(e.target.value))} aria-label="Term"
+          className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
+          {TERM_NAMES.map(t => <option key={t}>{t}</option>)}
+        </select>
+        <input value={academicYear} onChange={e => guarded(() => setAcademicYear(e.target.value))} aria-label="Academic year"
+          className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none w-[120px]" />
+        <select value={selectedSubject} onChange={e => guarded(() => setSelectedSubject(e.target.value))} aria-label="Subject"
           className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
           <option value="">Select subject</option>
           {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); }} aria-label="Class"
+        <select value={selectedClass} onChange={e => guarded(() => { setSelectedClass(e.target.value); setSelectedSubject(''); })} aria-label="Class"
           className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
           <option value="">Select class</option>
           {classes.map(c => <option key={c.id} value={c.id}>
             {c.name}{c.form_teacher ? ' (Form Teacher)' : ''}
           </option>)}
         </select>
-        <button onClick={saveAll} disabled={!selectedClass || !selectedSubject || saving}
+        <button onClick={() => { void saveAll(); }} disabled={!selectedClass || !selectedSubject || saving || !term}
           className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
           {saving ? 'Saving…' : 'Save All Grades'}
         </button>
         {selectedSubject && (
           <button onClick={submitToPrincipal} disabled={saving}
             className="text-sm px-4 py-2 rounded bg-warning text-brand-ink hover:opacity-90 disabled:opacity-50">
-            Submit to Principal
+            Send to principal
           </button>
         )}
+        {dirty && <span className="text-xs text-warning">You have unsaved marks.</span>}
       </div>
+
+      {Object.values(grades).some(g => g.results_status === 'rejected' && g.rejection_note) && (
+        <div role="status" className="px-3 py-2 mb-3 bg-warning/10 border border-warning/30 rounded text-xs text-warning">
+          <p className="font-semibold">The principal sent these marks back:</p>
+          <p>{Object.values(grades).find(g => g.results_status === 'rejected' && g.rejection_note)?.rejection_note}</p>
+        </div>
+      )}
 
       {components.length > 0 && (
         <div className="flex flex-wrap gap-3 mb-3 text-xs text-muted">
@@ -238,18 +291,26 @@ export default function TeacherGradesPage() {
                 <td className="px-4 py-2 font-semibold">{fullName(s)}</td>
                 {components.map(comp => (
                   <td key={comp.key} className="px-2 py-2">
-                    <input type="number" min="0" max={comp.max}
-                      value={markOf(g ?? blankGrade(s.id, selectedSubject), comp.key) ?? ''}
-                      aria-label={`${comp.label} for ${fullName(s)}`}
-                      onChange={e => updateGrade(s.id, comp.key as MarkKey, e.target.value)}
-                      className="w-full px-2 py-1.5 rounded border border-line text-center text-sm outline-none focus:border-brand" />
+                    {(() => {
+                      const key = `${s.id}:${comp.key}`;
+                      const why = markProblem(typed[key], comp.max);
+                      return (<>
+                        <input type="text" inputMode="decimal"
+                          value={typed[key] ?? markOf(g ?? blankGrade(s.id, selectedSubject), comp.key) ?? ''}
+                          aria-label={`${comp.label} for ${fullName(s)}`}
+                          aria-invalid={why ? true : undefined}
+                          onChange={e => updateGrade(s.id, comp.key as MarkKey, e.target.value)}
+                          className={`w-full px-2 py-1.5 rounded border text-center text-sm outline-none focus:border-brand ${why ? 'border-danger bg-danger-soft' : 'border-line'}`} />
+                        {why && <p role="alert" className="text-xs text-danger mt-0.5">{why}</p>}
+                      </>);
+                    })()}
                   </td>
                 ))}
                 <td className="px-2 py-2 text-center font-semibold">{g?.total ?? '-'}</td>
                 <td className="px-2 py-2 text-center">{g?.grade || '-'}</td>
                 <td className="px-2 py-2 text-center">
                   {g?.results_status && g.results_status !== 'draft' ? (
-                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${g.results_status === 'approved' ? 'bg-success/10 text-success' : g.results_status === 'submitted' ? 'bg-warning/10 text-warning' : 'bg-danger-soft text-danger'}`}>{g.results_status}</span>
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${g.results_status === 'approved' ? 'bg-success/10 text-success' : g.results_status === 'submitted' ? 'bg-warning/10 text-warning' : 'bg-danger-soft text-danger'}`}>{STATUS_WORDS[g.results_status] ?? g.results_status}</span>
                   ) : <span className="text-muted">-</span>}
                 </td>
               </tr>);
@@ -257,6 +318,11 @@ export default function TeacherGradesPage() {
           </table>
         </div>
       )}
+      <ConfirmDialog open={leaveAsk !== null} title="Leave without saving?"
+        message="You typed marks that are not saved. If you go on, they will be lost."
+        confirmLabel="Leave without saving"
+        onCancel={() => setLeaveAsk(null)}
+        onConfirm={() => { const go = leaveAsk; setLeaveAsk(null); go?.(); }} />
     </div>
   );
 }

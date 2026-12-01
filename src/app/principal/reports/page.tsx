@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Check, X } from 'lucide-react';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 interface GradeEntry { subject: string; scores: Record<string, number>; total: number | null; grade: string | null; }
 interface ReportCard { id: string; student: string; student_name: string; class_name: string; term: string; academic_year: string; grades: GradeEntry[]; total_score: number | null; total_possible: number | null; average: number | null; class_rank: number | null; is_released: boolean; }
@@ -18,13 +19,13 @@ export default function PrincipalReportsPage() {
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [selectedClass, setSelectedClass] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
 
 
   useEffect(() => { api.classes.list().then(c => setClsList(c as Cls[])); }, []);
 
   useEffect(() => {
+    if (!term || !academicYear) return;
     setLoading(true);
     const params: Record<string, string> = { term, academic_year: academicYear };
     if (selectedClass) params.class_id = selectedClass;

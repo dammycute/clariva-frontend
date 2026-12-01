@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { GradeApproval } from '@/components/grade-approval';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 
@@ -47,8 +48,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
 
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
   const [marks, setMarks] = useState<Record<string, Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');

@@ -176,7 +176,9 @@ export default function LoginPage() {
       <Button onClick={handleStaffLogin} disabled={loading || !staffEmail || !staffPassword} className="w-full">
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="text-[13px] text-muted">Forgot your password? Ask your school administrator to reset it.</p>
+      <p className="text-[13px] text-muted">
+        Staff: ask your school admin to reset your password. Are you the school admin? Contact Clarriva support and we will reset it for you.
+      </p>
     </div>
   );
 

@@ -25,7 +25,6 @@ const SCHOOL_ADMIN: Step[] = [
   nav('/dashboard/students?tab=classes', 'Classes', 'Create your classes', 'Do this before you add students.'),
   nav('/dashboard/students', 'Students', 'Add your students', 'Add them one at a time or import a file. Keep the sign-in details the import gives you.'),
   nav('/dashboard/fees', 'Fees', 'Follow the fees', 'Your bursar sets up fees. Here you see what is charged, paid and still owed.'),
-  nav('/dashboard/comms', 'Communications', 'Send announcements', 'Share news with your school from here.'),
 ];
 
 export const GUIDES: Record<string, Step[]> = {
@@ -34,7 +33,6 @@ export const GUIDES: Record<string, Step[]> = {
   principal: [
     nav('/principal/classes', 'Classes', 'See your classes', 'Check how the school is set up.'),
     nav('/principal/grades', 'Grades', 'Follow results', 'See academic work here. Report cards and CBT exams are in the same menu group.'),
-    nav('/principal/comms', 'Communications', 'Keep people informed', 'Send announcements from here.'),
   ],
   teacher: [
     nav('/teacher/classes', 'My students', 'Check your students', 'If a class is missing, ask your school administrator.'),
