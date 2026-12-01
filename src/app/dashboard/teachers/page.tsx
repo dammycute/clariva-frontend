@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { api, request, ApiError } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { ImportCheckDialog, type ImportCheck } from './import-check';
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table';
@@ -57,6 +58,7 @@ export default function StaffPage() {
     created: number; errors: string[];
     credentials?: { name: string; email: string; password: string; role: string }[];
   } | null>(null);
+  const [check, setCheck] = useState<ImportCheck | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { loadStaff(); }, []);
@@ -148,18 +150,34 @@ export default function StaffPage() {
     if (await newPassword(id)) loadStaff();
   }
 
+  /** First only a check: the server saves nothing and says who it would add. */
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setImporting(true);
     try {
-      const text = await file.text();
-      setImportResult(await request<NonNullable<typeof importResult>>('POST', '/staff/import_csv/', { csv: text }));
-      loadStaff();
+      const csv = await file.text();
+      const checked = await request<Omit<ImportCheck, 'csv'>>('POST', '/staff/import_csv/', { csv, check_only: true });
+      setCheck({ ...checked, csv });
     } catch (err) {
-      if (!(err instanceof ApiError)) toast.error('Failed to import CSV');
+      if (!(err instanceof ApiError)) toast.error('Failed to read that file');   // request() shows the rest
     }
     finally { setImporting(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
+
+  async function confirmImport() {
+    if (!check || importing) return;
+    setImporting(true);
+    try {
+      const result = await request<NonNullable<typeof importResult> & Omit<ImportCheck, 'csv'>>(
+        'POST', '/staff/import_csv/', { csv: check.csv });
+      // Something may have changed since the check; then nothing was saved and we show why.
+      if (result.errors.length > 0) { setCheck({ ...result, csv: check.csv }); return; }
+      setCheck(null);
+      setImportResult(result);
+      loadStaff();
+    } catch { /* request() shows why; nothing was saved */ }
+    finally { setImporting(false); }
   }
 
   function downloadSample() {
@@ -295,6 +313,10 @@ export default function StaffPage() {
               className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Copy & Close</button>
           </div>
         </div>
+      )}
+
+      {check && (
+        <ImportCheckDialog check={check} busy={importing} onConfirm={confirmImport} onClose={() => setCheck(null)} />
       )}
 
       {importResult && (
