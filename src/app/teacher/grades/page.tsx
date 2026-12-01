@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { api, auth, request } from '@/lib/api';
+import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 type MarkKey = typeof MARK_KEYS[number];
@@ -40,6 +41,7 @@ export default function TeacherGradesPage() {
   const [academicYear] = useState('2025/2026');
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [cfg, setCfg] = useState<GradeConfig>({ components: [] });
 
   const components = (cfg.components || []).filter(
@@ -97,34 +99,28 @@ export default function TeacherGradesPage() {
   }, [selectedClass, selectedSubject, term, academicYear]);
 
   async function saveAll() {
-    setSaving(true); setMessage(''); setFailed([]);
+    setSaving(true); setMessage(''); setFailed([]); setSaveFailed(false);
+    const rows: GradeSaveRow[] = [];
+    for (const s of students) {
+      const g = grades[s.id];
+      if (!g) continue;
+      // A student with nothing typed is not a result, so no empty grade is sent for them.
+      if (!g.id && !components.some(comp => markOf(g, comp.key) != null)) continue;
+      const row: GradeSaveRow = { student: s.id };
+      for (const comp of components) row[comp.key] = markOf(g, comp.key);
+      rows.push(row);
+    }
     try {
-      let saved = 0;
-      const problems: string[] = [];
-      const unsaved = new Set<string>();
-      for (const s of students) {
-        const g = grades[s.id];
-        if (!g) continue;
-        // A student with nothing typed is not a result, so no empty grade is sent for them.
-        if (!g.id && !components.some(comp => markOf(g, comp.key) != null)) continue;
-        const payload: Record<string, unknown> = {
-          student: s.id, subject: selectedSubject, term, academic_year: academicYear,
-        };
-        for (const comp of components) payload[comp.key] = markOf(g, comp.key);
-        try {
-          if (g.id) await request('PATCH', `/grades/${g.id}/`, payload);
-          else await request('POST', '/grades/', payload);
-          saved++;
-        } catch (err) {
-          unsaved.add(s.id);
-          problems.push(`${fullName(s)} (${err instanceof Error ? err.message : 'refused'})`);
-        }
+      const result = await saveClassGrades(selectedSubject, term, academicYear, rows);
+      setMessage(result.message);
+      if (!result.ok) {
+        setSaveFailed(true);
+        setFailed(Object.entries(result.rows).map(([id, why]) => {
+          const student = students.find(s => s.id === id);
+          return `${student ? fullName(student) : 'A student'} (${why})`;
+        }));
+        return;                      // no reload: what was typed stays on the screen
       }
-      setFailed(problems);
-      setMessage(problems.length > 0
-        ? `Saved ${saved} grade(s). ${problems.length} not saved.`
-        : `Saved ${saved} grade(s).`);
-
       try {
         const gr = await api.grades.list({
           subject: selectedSubject, class_id: selectedClass, term, academic_year: academicYear,
@@ -132,14 +128,10 @@ export default function TeacherGradesPage() {
         const map: Record<string, Grade> = {};
         gr.forEach(g => { map[g.student] = g; });
         students.forEach(s => { if (!map[s.id]) map[s.id] = blankGrade(s.id, selectedSubject); });
-        // Nothing typed is thrown away: a student whose save failed keeps what was entered.
-        for (const id of unsaved) { if (grades[id]) map[id] = grades[id]; }
         setGrades(map);
       } catch {
-        setMessage(m => `${m} The list could not be refreshed, so the marks on screen are what you typed.`);
+        setMessage(`${result.message} The list could not be refreshed, so reload the page.`);
       }
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setSaving(false);
     }
@@ -213,11 +205,11 @@ export default function TeacherGradesPage() {
         </div>
       )}
 
-      {message && <div className={`px-4 py-2 rounded text-xs mb-3 ${failed.length > 0 ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>{message}</div>}
+      {message && <div role="status" className={`px-4 py-2 rounded text-xs mb-3 ${saveFailed ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>{message}</div>}
 
       {failed.length > 0 && (
         <div className="bg-danger-soft border border-danger/30 rounded p-3 mb-3 text-xs text-danger">
-          <p className="font-semibold mb-1">These students were not saved:</p>
+          <p className="font-semibold mb-1">Fix these, then save again:</p>
           <ul className="list-disc pl-5 space-y-0.5">
             {failed.map(name => <li key={name}>{name}</li>)}
           </ul>

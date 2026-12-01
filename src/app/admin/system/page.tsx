@@ -106,7 +106,7 @@ export default function ConsoleMaintenance() {
               { label: 'One sign-in name from any address', value: '30 / hour' },
               { label: 'New school sign-up from one address', value: '5 / hour' },
               { label: 'Anonymous requests', value: '30 / minute' },
-              { label: 'Signed-in requests', value: '60 / minute' },
+              { label: 'Signed-in requests', value: '300 / minute' },
               { label: 'Demo form', value: '5 / hour' },
             ].map(row => (
               <li key={row.label} className="px-4 py-2.5 flex items-center justify-between gap-4">

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { GradeApproval } from '@/components/grade-approval';
+import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 
@@ -52,8 +53,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
-  // Marks typed for a student whose save failed, so the reload does not wipe them.
-  const keepTyped = useRef<Record<string, Record<string, string>>>({});
+  const [saveFailed, setSaveFailed] = useState(false);
 
   async function loadAll() {
     setLoading(true);
@@ -107,9 +107,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       }
       map[g.student] = entry;
     }
-    for (const [studentId, entry] of Object.entries(keepTyped.current)) {
-      map[studentId] = { ...(map[studentId] || {}), ...entry };
-    }
     setMarks(map);
   }, [selectedClass, selectedSubject, term, academicYear, existingGrades, grading]);
 
@@ -138,62 +135,40 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   async function handleSave() {
     setMessage('');
     setFailed([]);
+    const rows: GradeSaveRow[] = [];
+    for (const student of classStudents) {
+      const s = marks[student.id];
+      if (!s) continue;
+      const existing = existingGrades.some(
+        g => g.student === student.id && g.subject === selectedSubject
+          && g.term === term && g.academic_year === academicYear,
+      );
+      if (!existing && activeComponents.every(comp => isBlank(s[comp.key]))) continue;
+      const row: GradeSaveRow = { student: student.id };
+      for (const comp of activeComponents) row[comp.key] = isBlank(s[comp.key]) ? null : Number(s[comp.key]);
+      rows.push(row);
+    }
+
     setSaving(true);
-    let saved = 0;
-    const problems: string[] = [];
     try {
-      for (const student of classStudents) {
-        const s = marks[student.id];
-        if (!s) continue;
-        const existing = existingGrades.find(
-          g => g.student === student.id && g.subject === selectedSubject
-            && g.term === term && g.academic_year === academicYear,
-        );
-        if (!existing && activeComponents.every(comp => isBlank(s[comp.key]))) continue;
-
-        const payload: Record<string, unknown> = {
-          student: student.id, subject: selectedSubject, term, academic_year: academicYear,
-        };
-        for (const comp of activeComponents) {
-          payload[comp.key] = isBlank(s[comp.key]) ? null : Number(s[comp.key]);
-        }
-
-        try {
-          // Keep the student's subject list in step, as before.
-          const enrollments = await api.studentSubjects.list({ student_id: student.id, subject_id: selectedSubject });
-          if (enrollments.length === 0) {
-            await api.studentSubjects.create({
-              student: student.id,
-              subject: selectedSubject,
-              academic_year: academicYear,
-            } as Record<string, unknown>);
-          }
-
-          // The server checks the mark limits and works out the total and grade.
-          if (existing) {
-            await api.grades.update(existing.id, payload as unknown as Partial<Grade>);
-          } else {
-            await api.grades.create(payload as unknown as Partial<Grade>);
-          }
-          delete keepTyped.current[student.id];
-          saved++;
-        } catch (err) {
-          const why = err instanceof Error ? err.message : 'refused';
-          keepTyped.current[student.id] = { ...(marks[student.id] || {}) };
-          problems.push(`${fullName(student)} (${why})`);
-        }
+      // The server checks the mark limits, works out the totals and keeps subject lists in step.
+      const result = await saveClassGrades(selectedSubject, term, academicYear, rows);
+      setMessage(result.message);
+      if (!result.ok) {
+        setFailed(Object.entries(result.rows).map(([id, why]) => {
+          const student = classStudents.find(s => s.id === id);
+          return `${student ? fullName(student) : 'A student'} (${why})`;
+        }));
+        setSaveFailed(true);
+        return;                      // no reload: what was typed stays on the screen
       }
-      if (problems.length > 0) {
-        setFailed(problems);
-        setMessage(`Saved ${saved} grade${saved !== 1 ? 's' : ''}. ${problems.length} not saved.`);
-      } else {
-        setMessage(`Saved ${saved} grade${saved !== 1 ? 's' : ''}.`);
+      setSaveFailed(false);
+      try {
+        setExistingGrades(await api.grades.list() as Grade[]);
+        onRefresh();
+      } catch {
+        setMessage(`${result.message} The list could not be refreshed, so reload the page.`);
       }
-      const gdRes = await api.grades.list();
-      setExistingGrades(gdRes as Grade[]);
-      onRefresh();
-    } catch (err: unknown) {
-      setMessage(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setSaving(false);
     }
@@ -202,7 +177,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   return (
     <div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); keepTyped.current = {}; }}
+        <select value={selectedClass} onChange={e => { setSelectedClass(e.target.value); setSelectedSubject(''); }}
           aria-label="Class"
           className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none">
           <option value="">Select class</option>
@@ -215,7 +190,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
           ))}
         </select>
         {ygSubjects.length > 0 && (
-          <select value={selectedSubject} onChange={e => { setSelectedSubject(e.target.value); keepTyped.current = {}; }}
+          <select value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)}
             aria-label="Subject"
             className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none">
             <option value="">Select subject</option>
@@ -246,14 +221,14 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       )}
 
       {message && (
-        <div className={`px-4 py-2 rounded text-xs mb-3 ${failed.length > 0 ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>
+        <div role="status" className={`px-4 py-2 rounded text-xs mb-3 ${saveFailed ? 'bg-danger-soft text-danger' : 'bg-success/10 text-success'}`}>
           {message}
         </div>
       )}
 
       {failed.length > 0 && (
         <div className="bg-danger-soft border border-danger/30 rounded p-3 mb-3 text-xs text-danger">
-          <p className="font-semibold mb-1">These students were not saved:</p>
+          <p className="font-semibold mb-1">Fix these, then save again:</p>
           <ul className="list-disc pl-5 space-y-0.5">
             {failed.map(name => <li key={name}>{name}</li>)}
           </ul>

@@ -92,25 +92,31 @@ describe('teacher grade entry', () => {
     }
   });
 
-  it('does not send a student with no marks typed', async () => {
+  it('sends the whole class in one request, without students who have no marks', async () => {
+    request.mockResolvedValue({ created: 1, updated: 0 });
     await openTeacherPage();
     fireEvent.change(screen.getByLabelText('CA 1 for Ada Lovelace'), { target: { value: '7' } });
     fireEvent.click(screen.getByText('Save All Grades'));
 
-    await waitFor(() => expect(request).toHaveBeenCalled());
+    await screen.findByText('Saved 1 grade.');
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0][2]).toMatchObject({ student: 'st1', ca1: 7 });
+    expect(request.mock.calls[0][1]).toBe('/grades/save_class/');
+    expect(request.mock.calls[0][2]).toMatchObject({ subject: 's1', term: '1st Term', academic_year: '2025/2026' });
+    expect(request.mock.calls[0][2].rows).toEqual([{ student: 'st1', ca1: 7, exam: null }]);
   });
 
-  it('keeps the marks typed for a student whose save failed', async () => {
-    request.mockRejectedValueOnce(new Error('Exam cannot be more than 70.'));
+  it('keeps what was typed and names the student when the save is refused', async () => {
+    request.mockRejectedValueOnce(Object.assign(new Error('x'), {
+      fields: { rows: ['st1: Exam cannot be more than 70.'] },
+    }));
     await openTeacherPage();
     fireEvent.change(screen.getByLabelText('Exam for Ada Lovelace'), { target: { value: '55' } });
     fireEvent.click(screen.getByText('Save All Grades'));
 
-    await screen.findByText(/1 not saved/i);
-    await waitFor(() => expect(gradesList.mock.calls.length).toBeGreaterThanOrEqual(2));
+    await screen.findByText(/Nothing was saved/);
+    expect(screen.getByText('Ada Lovelace (Exam cannot be more than 70.)')).toBeTruthy();
     expect((screen.getByLabelText('Exam for Ada Lovelace') as HTMLInputElement).value).toBe('55');
+    expect(gradesList).toHaveBeenCalledTimes(1);            // no reload to overwrite it
   });
 
   it('leaves Saving when the refresh after a save fails', async () => {
@@ -127,14 +133,8 @@ describe('teacher grade entry', () => {
 });
 
 describe('admin grade entry', () => {
-  it('keeps the marks typed when a student is not saved', async () => {
-    gradesCreate.mockRejectedValueOnce(new Error('refused'));
-    gradesList
-      .mockResolvedValueOnce([])                       // the first load
-      .mockResolvedValue([{                            // the reload after the failed save
-        id: 'g1', student: 'st1', subject: 's1', term: '1st Term', academic_year: '2025/2026',
-        ca1: 3, ca2: null, assignment: null, exam: null, total: 3, grade: 'F9',
-      }]);
+  it('keeps the marks typed when the save is refused', async () => {
+    request.mockRejectedValueOnce(new Error('The connection dropped.'));
     render(<GradeEntryTab onRefresh={() => {}} />);
 
     fireEvent.change(await screen.findByLabelText('Class'), { target: { value: 'c1' } });
@@ -143,11 +143,9 @@ describe('admin grade entry', () => {
     fireEvent.change(box, { target: { value: '9' } });
     fireEvent.click(screen.getByText('Save Grades'));
 
-    await screen.findByText(/1 not saved/i);
-    // The reload says 3; what was typed (9) must not be replaced by it.
-    await waitFor(
-      () => expect((screen.getByLabelText('CA 1 for Ada Lovelace') as HTMLInputElement).value).toBe('9'),
-      { timeout: 2500 },
-    );
+    await screen.findByText(/Nothing was saved/);
+    expect(screen.getByText(/The connection dropped/)).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('CA 1 for Ada Lovelace') as HTMLInputElement).value).toBe('9');
   });
 });
