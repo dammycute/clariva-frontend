@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, api } from '@/lib/api';
+import { passwordProblem } from '@/lib/password';
 import {
   billing, blocksForStudents, naira, placesForBlocks, priceForStudents, rememberPaymentError,
   type BillingStatus,
@@ -22,7 +23,7 @@ const STEP_TITLES = ['School details', 'Administrator', 'Password'];
 function calcStrength(pw: string): { label: string; color: string; pct: number } {
   if (!pw) return { label: '', color: '', pct: 0 };
   let score = 0;
-  if (pw.length >= 6) score += 25;
+  if (pw.length >= 8) score += 25;
   if (pw.length >= 10) score += 15;
   if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 20;
   if (/\d/.test(pw)) score += 20;
@@ -195,8 +196,8 @@ export default function OnboardPage() {
 
   const validateStep3 = () => {
     const errs: Record<string, string> = {};
-    if (!password) errs.password = 'Enter a password.';
-    else if (password.length < 6) errs.password = 'Use at least 6 characters.';
+    const problem = passwordProblem(password);
+    if (problem) errs.password = problem;
     if (password !== confirmPw) errs.confirmPw = 'The two passwords do not match.';
     if (!agreeTerms) errs.terms = 'You need to accept the terms to continue.';
     setFieldErrors(errs);
@@ -231,7 +232,11 @@ export default function OnboardPage() {
       setSuccess({ portalUrl: `https://${form.subdomain}.clarriva.com` });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Something went wrong';
-      if (msg.toLowerCase().includes('subdomain') || msg.toLowerCase().includes('taken')) {
+      const passwordRefused = (err as { fields?: Record<string, string[]> }).fields?.password;
+      if (passwordRefused) {
+        // The server's own words, beside the box: it also refuses common passwords.
+        setFieldErrors(prev => ({ ...prev, password: passwordRefused.join(' ') }));
+      } else if (msg.toLowerCase().includes('subdomain') || msg.toLowerCase().includes('taken')) {
         setFieldErrors(prev => ({ ...prev, subdomain: 'That address is taken. Try another.' }));
         setStep(1);
       } else if (msg.toLowerCase().includes('email') && msg.toLowerCase().includes('exists')) {
@@ -436,7 +441,7 @@ export default function OnboardPage() {
 
           <div>
             <PasswordField id="onboard-password" label="Password" autoComplete="new-password" value={password}
-              onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" error={fieldErrors.password} />
+              onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" error={fieldErrors.password} />
             {password && (
               <div className="mt-2" aria-live="polite">
                 <div className="h-1 bg-line rounded-full overflow-hidden">
