@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { generateReceiptPDF } from '@/lib/receipt';
 import { useCanEditFees } from './use-can-edit-fees';
@@ -300,8 +300,8 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                 const balance = Number(inv.amount_due) - Number(inv.amount_paid);
                 const isExpanded = expanded.has(inv.id);
                 return (
-                  <>
-                    <tr key={inv.id} className="hover:bg-page border-t border-line">
+                  <Fragment key={inv.id}>
+                    <tr className="hover:bg-page border-t border-line">
                       <td className="px-4 py-3">
                         <button onClick={() => toggleExpand(inv.id)} className="text-muted hover:text-ink" aria-label={isExpanded ? 'Collapse' : 'Expand'}>
                           {isExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
@@ -348,11 +348,11 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                             </tbody>
                           </table>
                           <PaymentHistory invoiceId={inv.id} canReverse={canEdit}
-                            version={String(inv.amount_paid)} onChanged={() => { refreshInvoices(); onRefresh(); }} />
+                            version={String(inv.amount_paid)} onChanged={refreshInvoices} />
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -460,7 +460,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
           description={(payInvoice.items || []).map(it => it.fee_name).filter(Boolean).join(', ') || 'Fee'}
           balance={Math.round((Number(payInvoice.amount_due) - Number(payInvoice.amount_paid)) * 100) / 100}
           onClose={() => { setPayInvoice(null); refreshInvoices(); }}
-          onDone={() => { setPayInvoice(null); refreshInvoices(); onRefresh(); }}
+          onDone={() => { setPayInvoice(null); refreshInvoices(); }}
         />
       )}
     </div>
