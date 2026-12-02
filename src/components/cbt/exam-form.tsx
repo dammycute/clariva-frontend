@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { api } from '@/lib/api';
+import { api, type ExamChoice } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { TextField } from '@/components/ui/text-field';
@@ -57,8 +57,10 @@ const sameYear = (a: string | null, b: string | null) => (a ?? '').toLowerCase()
  * Set a test or an assignment in four short steps: what it is, who it is for, when and how, then a
  * check. It is always saved as a draft; questions are added next, and publishing happens there.
  */
-export function ExamForm({ exam, subjects, classes, componentsFor, term, year, onClose, onSaved }: {
+export function ExamForm({ exam, subjects, classes, choices, componentsFor, term, year, onClose, onSaved }: {
   exam: Exam | null; subjects: Subject[]; classes: Cls[];
+  /** What the server allows this person to set: subjects with the classes that take them (and they teach). */
+  choices?: ExamChoice[];
   componentsFor: (subjectId: string | null | undefined) => GradingComponent[];
   term: string; year: string; onClose: () => void; onSaved: () => void;
 }) {
@@ -68,8 +70,12 @@ export function ExamForm({ exam, subjects, classes, componentsFor, term, year, o
   const [titleTouched, setTitleTouched] = useState(Boolean(exam));
   const set = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
 
-  const subject = subjects.find(s => s.id === form.subject);
-  const forClasses = classes.filter(c => !subject || sameYear(c.year_group, subject.year_group));
+  const subject = subjects.find(s => s.id === form.subject)
+    ?? (choices?.find(c => c.subject === form.subject) ? { id: form.subject, name: choices!.find(c => c.subject === form.subject)!.name, year_group: choices!.find(c => c.subject === form.subject)!.year_group } : undefined);
+  const allowed = choices?.find(c => c.subject === form.subject)?.classes;
+  const forClasses = allowed
+    ? (classes.length ? classes.filter(c => allowed.some(a => a.id === c.id)) : allowed.map(a => ({ id: a.id, name: a.name, year_group: null })))
+    : classes.filter(c => !subject || sameYear(c.year_group, subject.year_group));
   const kind = form.component === null ? undefined
     : [...KINDS, LEGACY].find(k => k.value === form.component);
   const scale = componentsFor(form.subject);
@@ -88,8 +94,10 @@ export function ExamForm({ exam, subjects, classes, componentsFor, term, year, o
   }
 
   function chooseSubject(id: string) {
-    const s = subjects.find(x => x.id === id);
-    const mine = classes.filter(c => s && sameYear(c.year_group, s.year_group)).map(c => c.id);
+    const s = subjects.find(x => x.id === id) ?? (choices?.find(c => c.subject === id)
+      ? { id, name: choices!.find(c => c.subject === id)!.name, year_group: choices!.find(c => c.subject === id)!.year_group } : undefined);
+    const offered = choices?.find(c => c.subject === id)?.classes.map(c => c.id);
+    const mine = offered ?? classes.filter(c => s && sameYear(c.year_group, s.year_group)).map(c => c.id);
     set({ subject: id, classes: exam ? form.classes.filter(c => mine.includes(c)) : mine,
       ...(titleTouched ? {} : { title: suggestion(s, kind) }) });
   }
@@ -170,6 +178,27 @@ export function ExamForm({ exam, subjects, classes, componentsFor, term, year, o
 
         {step === 'who' && (
           <div className="space-y-4">
+            {choices ? (
+              <fieldset>
+                <legend className="block text-sm font-medium text-ink mb-1.5">Subject</legend>
+                {choices.length === 0 ? (
+                  <p className="text-[13px] text-muted">There is no subject you can set a test for yet. Ask your school admin to set who teaches what.</p>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    {choices.map(c => {
+                      const on = form.subject === c.subject;
+                      return (
+                        <label key={c.subject} className={`block rounded border p-2.5 cursor-pointer ${on ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface-2'}`}>
+                          <input type="radio" name="exam-subject" className="sr-only" checked={on} onChange={() => chooseSubject(c.subject)} />
+                          <span className="block text-sm font-semibold text-ink">{c.name}{c.year_group ? ` (${c.year_group})` : ''}</span>
+                          <span className="block text-[13px] text-muted">{c.classes.map(k => k.name).join(', ')}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </fieldset>
+            ) : (
             <div>
               <label htmlFor="exam-subject" className="block text-sm font-medium text-ink mb-1.5">Subject</label>
               <select id="exam-subject" value={form.subject} onChange={e => chooseSubject(e.target.value)}
@@ -178,6 +207,7 @@ export function ExamForm({ exam, subjects, classes, componentsFor, term, year, o
                 {subjects.map(s => <option key={s.id} value={s.id}>{s.name}{s.year_group ? ` (${s.year_group})` : ''}</option>)}
               </select>
             </div>
+            )}
             <fieldset>
               <legend className="block text-sm font-medium text-ink mb-1.5">Classes</legend>
               {!subject ? (

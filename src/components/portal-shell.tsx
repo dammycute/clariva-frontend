@@ -94,6 +94,9 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
         <div className="min-w-0">
           <div className="text-sm font-medium text-ink truncate">{userName}</div>
           <div className="text-xs text-muted truncate">{roleLabel}</div>
+          {roleLabel !== 'Student' && (
+            <a href="/account" className="text-xs text-muted underline-offset-2 hover:underline hover:text-ink">My account</a>
+          )}
         </div>
         <button
           onClick={() => { auth.logout(); router.push('/login'); }}

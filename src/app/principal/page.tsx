@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
+import { ApprovalQueue, useHome } from '@/components/home-panels';
 
 const AREAS = [
   { label: 'Grade approval', text: 'Review, approve or reject grades teachers have submitted.', href: '/principal/grades' },
@@ -36,6 +37,7 @@ export default function PrincipalDashboard() {
   }, []);
 
   const dash = '-';
+  const home = useHome();
 
   return (
     <div className="max-w-[1120px]">
@@ -50,10 +52,12 @@ export default function PrincipalDashboard() {
         </div>
       )}
 
+      <div className="mb-6"><ApprovalQueue base="/principal" home={home} /></div>
+
       <SummaryStrip className="mb-6">
         {loading ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />) : (
           <>
-            <Stat label="Students" value={failed ? dash : stats.students.toLocaleString()} note={failed ? undefined : `across ${stats.classes} classes`} />
+            <Stat label="Students" value={failed ? dash : stats.students.toLocaleString()} note={failed ? undefined : `across ${stats.classes} ${stats.classes === 1 ? 'class' : 'classes'}`} />
             <Stat label="Staff" value={failed ? dash : stats.staff.toLocaleString()} />
             <Stat label="Subjects" value={failed ? dash : stats.subjects.toLocaleString()} />
             <Stat label="CBT submissions" value={failed ? dash : stats.examSessions.toLocaleString()} note={failed || !stats.examSessions ? undefined : `average score ${Math.round(stats.avgScore)}%`} />

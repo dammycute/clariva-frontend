@@ -80,7 +80,7 @@ export default function OutstandingTab() {
           <p className="text-xs font-semibold text-warning">Total Outstanding</p>
           <p className="text-2xl font-semibold text-ink mt-0.5">₦{totalOutstanding.toLocaleString()}</p>
         </div>
-        <p className="text-xs text-muted">{report.length} students with balances</p>
+        <p className="text-xs text-muted">{report.length} {report.length === 1 ? 'student' : 'students'} with a balance</p>
       </div>
 
       <div className="flex items-center gap-2.5 mb-4">

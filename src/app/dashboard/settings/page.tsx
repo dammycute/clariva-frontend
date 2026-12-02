@@ -7,6 +7,12 @@ import { LevelsSettings } from '@/components/levels-settings';
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
+const MESSAGE_SWITCHES = [
+  { key: 'school_life', label: 'School news by email', help: 'Report cards ready, announcements, test dates and results released, repeated absence.' },
+  { key: 'fees', label: 'Fee emails', help: 'New bills and reminders when fees are due.' },
+  { key: 'sms', label: 'Short text messages', help: 'A short text for the same events, to guardians who have a phone number.' },
+];
+
 export default function SettingsPage() {
   const router = useRouter();
   const [school, setSchool] = useState<Record<string, unknown> | null>(null);
@@ -143,6 +149,24 @@ export default function SettingsPage() {
               </span>
             </span>
           </label>
+        </div>
+
+        <div className="bg-surface border border-line rounded p-5">
+          <h2 className="text-sm font-semibold text-ink mb-1">Messages to families</h2>
+          <p className="text-xs text-muted mb-4">Off until you turn them on. Only parents and guardians with a real email address are written to. Marks and report details are never put in a message.</p>
+          <div className="space-y-3">
+            {MESSAGE_SWITCHES.map(sw => (
+              <label key={sw.key} className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={!!(school?.message_settings as Record<string, boolean> | undefined)?.[sw.key]}
+                  onChange={e => update('message_settings', { ...((school?.message_settings as Record<string, boolean>) || {}), [sw.key]: e.target.checked })}
+                  className="w-4 h-4 mt-0.5 rounded border-line text-brand focus:ring-brand" />
+                <span className="text-sm text-ink">
+                  {sw.label}
+                  <span className="block text-xs text-muted mt-0.5">{sw.help}</span>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <div className="bg-surface border border-line rounded p-5">

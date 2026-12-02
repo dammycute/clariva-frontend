@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
+import { BursarFigures, useHome } from '@/components/home-panels';
+import Link from 'next/link';
 
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 
@@ -23,6 +25,7 @@ export default function BursaryDashboard() {
   }, []);
 
   const dash = '-';
+  const home = useHome();
 
   return (
     <div className="max-w-[1120px]">
@@ -36,6 +39,9 @@ export default function BursaryDashboard() {
           We couldn&apos;t load the fee summary. Refresh to try again.
         </div>
       )}
+
+      <BursarFigures home={home} />
+      <p className="mb-6 text-sm"><Link href="/bursary/fees" className="text-brand underline underline-offset-2">Find a student and take a payment</Link></p>
 
       <SummaryStrip className="mb-6">
         {loading ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />) : (

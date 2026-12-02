@@ -5,6 +5,7 @@ import { api, auth } from '@/lib/api';
 import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
+import { StudentDue, useHome } from '@/components/home-panels';
 
 const AREAS = [
   { label: 'My grades', text: 'Your scores for each subject.', href: '/student/grades' },
@@ -21,6 +22,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const home = useHome();
 
   useEffect(() => {
     auth.me().then(user => {
@@ -67,6 +69,8 @@ export default function StudentDashboard() {
           </>
         )}
       </SummaryStrip>}
+
+      <div className="mb-6"><StudentDue home={home} /></div>
 
       <Panel title="Where to look">
         <LinkList items={AREAS} />

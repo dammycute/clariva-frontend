@@ -51,6 +51,8 @@ export default function StaffPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [creating, setCreating] = useState<string | null>(null);
+  const [inviteNote, setInviteNote] = useState('');
+  const [inviteLink, setInviteLink] = useState<{ email: string; link: string } | null>(null);
   const [creds, setCreds] = useState<{ email: string; password: string } | null>(null);
   const [showImport, setShowImport] = useState(false);
 
@@ -128,6 +130,17 @@ export default function StaffPage() {
       setCreds(await request<{ email: string; password: string }>('POST', `/staff/${id}/create_account/`));
       return true;
     } catch { return false; }
+    finally { setCreating(null); }
+  }
+
+  /** Emails a single-use link so the person picks their own password. The link is shown only if the email failed. */
+  async function invite(s: Staff) {
+    setCreating(s.id);
+    try {
+      const res = await request<{ sent: boolean; email: string; link?: string }>('POST', `/staff/${s.id}/invite/`, {});
+      if (res.sent) setInviteNote(`Invitation sent to ${res.email}.`);
+      else setInviteLink({ email: res.email, link: res.link || '' });
+    } catch { /* request() has shown why */ }
     finally { setCreating(null); }
   }
 
@@ -223,6 +236,12 @@ export default function StaffPage() {
                             className="text-xs px-1.5 py-0.5 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50">
                             {creating === s.id ? '…' : 'Reset'}
                           </button>
+                          {s.email && (
+                            <button onClick={() => invite(s)} disabled={creating === s.id}
+                              className="text-xs px-1.5 py-0.5 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50">
+                              Invite
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <button onClick={() => createAccount(s.id)} disabled={creating === s.id}
@@ -244,6 +263,25 @@ export default function StaffPage() {
           </Table>
         )}
       </div>
+
+      {inviteNote && (
+        <div role="status" className="fixed bottom-4 right-4 z-50 bg-surface border border-line rounded px-4 py-3 text-sm text-ink shadow">
+          {inviteNote}
+          <button onClick={() => setInviteNote('')} className="ml-3 text-xs text-muted underline cursor-pointer">Close</button>
+        </div>
+      )}
+
+      {inviteLink && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+          <div className="bg-surface rounded w-[440px] max-w-[95vw] p-5">
+            <h3 className="text-base font-semibold text-ink mb-2">Email could not be sent</h3>
+            <p className="text-xs text-muted mb-3">Give {inviteLink.email} this link yourself. It works once and expires in 7 days.</p>
+            <p className="bg-page rounded p-3 text-xs font-mono break-all text-brand">{inviteLink.link}</p>
+            <button onClick={() => { navigator.clipboard.writeText(inviteLink.link); setInviteLink(null); }}
+              className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Copy link & close</button>
+          </div>
+        </div>
+      )}
 
       {creds && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
