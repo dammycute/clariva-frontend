@@ -1,5 +1,6 @@
 'use client';
 
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { api, auth } from '@/lib/api';
@@ -25,7 +26,6 @@ interface ReportCard {
 interface Cls { id: string; name: string; year_group: string | null; }
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 function getGradeColor(grade: string | null): string {
   if (!grade) return 'text-muted';
@@ -35,6 +35,8 @@ function getGradeColor(grade: string | null): string {
 }
 
 export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);

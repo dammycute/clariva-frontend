@@ -1,4 +1,5 @@
 'use client';
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
@@ -7,7 +8,6 @@ import { Check, X } from 'lucide-react';
 interface Subject { id: string; name: string; code: string; year_group: string | null; teacher: string | null; teacher_name: string | null; is_core: boolean; grading_mode: string; grading_mode_label: string; }
 interface Staff { id: string; full_name: string; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const GRADING_MODES = [
   { value: 'manual', label: 'Full Manual' },
   { value: 'cbt', label: 'Full CBT' },
@@ -15,6 +15,8 @@ const GRADING_MODES = [
 ];
 
 export default function PrincipalSubjectsPage() {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);

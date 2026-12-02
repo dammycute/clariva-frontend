@@ -4,20 +4,24 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { api, request } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
+import { LoadError } from '@/components/load-error';
+import { useLevels } from '@/lib/use-levels';
+import { useSchoolTerm } from '@/lib/use-school-term';
 import { UserPlus, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
 
 interface Class { id: string; name: string; year_group: string | null; arm: string | null; form_teacher: string | null; form_teacher_name: string | null; academic_year: string | null; }
 interface StaffMember { id: string; user_id: string; full_name: string; role: string; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const ARMS = ['A', 'B', 'C', 'D'];
 
 export default function ClassesTab() {
+  const levels = useLevels();
+  const schoolTerm = useSchoolTerm();
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '2025/2026' });
+  const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '' });
   const [arms, setArms] = useState<string[]>(['A']);
   const [submitError, setSubmitError] = useState('');
   const [confirm, setConfirm] = useState<{ id: string; name: string } | null>(null);
@@ -44,14 +48,14 @@ export default function ClassesTab() {
   function openAdd() {
     setEditingId(null);
     setSubmitError('');
-    setForm({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '2025/2026' });
+    setForm({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: schoolTerm.academicYear });
     setArms(['A']);
     setShowModal(true);
   }
   function openEdit(c: Class) {
     setEditingId(c.id);
     setSubmitError('');
-    setForm({ name: c.name, year_group: c.year_group || '', arm: c.arm || '', form_teacher: c.form_teacher || '', academic_year: c.academic_year || '2025/2026' });
+    setForm({ name: c.name, year_group: c.year_group || '', arm: c.arm || '', form_teacher: c.form_teacher || '', academic_year: c.academic_year || schoolTerm.academicYear });
     setArms(c.arm ? [c.arm] : []);
     setShowModal(true);
   }
@@ -210,13 +214,14 @@ export default function ClassesTab() {
               <button onClick={() => setShowModal(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
+              {levels.failed && <LoadError what="your levels" onRetry={levels.retry} />}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted mb-1">Year group</label>
                   <select value={form.year_group} onChange={e => updateField('year_group', e.target.value)} required
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
                     <option value="">Select</option>
-                    {YEAR_GROUPS.map(y => <option key={y} value={y}>{y}</option>)}
+                    {levels.namesWith(form.year_group).map(y => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </div>
                 {editingId && (

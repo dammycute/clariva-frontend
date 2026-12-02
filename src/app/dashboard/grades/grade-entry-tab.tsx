@@ -1,5 +1,6 @@
 'use client';
 
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { GradeApproval } from '@/components/grade-approval';
@@ -18,7 +19,6 @@ interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
 interface GradingConfig { id?: string; school: number; components: { key: string; label: string; max: number; enabled: boolean }[]; grade_boundaries: { name: string; min_pct: number }[]; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
 function calcGrade(total: number, maxPossible: number, boundaries: { name: string; min_pct: number }[]): string {
@@ -38,6 +38,8 @@ const markOf = (g: Grade, key: string): number | null => {
 };
 
 export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);

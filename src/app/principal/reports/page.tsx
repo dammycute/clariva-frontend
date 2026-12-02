@@ -1,4 +1,5 @@
 'use client';
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
@@ -10,9 +11,10 @@ interface ReportCard { id: string; student: string; student_name: string; class_
 interface Cls { id: string; name: string; year_group: string | null; }
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 export default function PrincipalReportsPage() {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);

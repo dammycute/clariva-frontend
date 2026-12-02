@@ -1,5 +1,6 @@
 'use client';
 
+import { useLevels, levelCategories } from '@/lib/use-levels';
 import { Fragment, useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { useCanEditFees } from './use-can-edit-fees';
@@ -38,11 +39,11 @@ interface FeeItem { id: string; name: string; amount: number; class_group: strin
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; arm: string | null; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
-const CATEGORY_GROUPS = ['JSS', 'SS'];
 const ARMS = ['A', 'B', 'C'];
 
 export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
+  const YEAR_GROUPS = useLevels().names;
+  const CATEGORY_GROUPS = levelCategories(YEAR_GROUPS);
   const canEdit = useCanEditFees();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [feeItems, setFeeItems] = useState<FeeItem[]>([]);

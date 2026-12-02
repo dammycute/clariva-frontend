@@ -323,6 +323,13 @@ function unwrap<T>(data: unknown): T[] {
   return [];
 }
 
+/** A level (year group) a school teaches. `name` is what classes, subjects and fees store. */
+export interface Level {
+  id: string; name: string; order: number; is_active: boolean; in_use: boolean;
+  section: 'early_years' | 'primary' | 'junior_secondary' | 'senior_secondary';
+  next_level: string | null; next_level_name: string | null;
+}
+
 function createApi<T = unknown>(basePath: string) {
   const id = (p: string) => `${basePath}${p}/`.replace('//', '/');
   return {
@@ -408,6 +415,12 @@ export const api = {
     lgas: createApi<{ id: number; name: string; state: number }>('/locations/lgas/'),
   },
   classes: createApi<{ id: string; name: string; year_group: string | null; arm: string | null; academic_year: string | null }>('/classes/'),
+  levels: {
+    ...createApi<Level>('/classes/levels/'),
+    /** Switch every level of one section (such as all of Primary) on or off. */
+    setSection: (section: Level['section'], active: boolean) =>
+      request<Level[]>('POST', '/classes/levels/set_section/', { section, active }),
+  },
   staff: createApi('/staff/'),
   feeItems: {
     ...createApi('/fees/items/'),

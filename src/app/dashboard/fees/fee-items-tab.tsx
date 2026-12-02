@@ -4,11 +4,11 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
+import { useLevels, levelCategories } from '@/lib/use-levels';
+import { useSchoolTerm } from '@/lib/use-school-term';
 import { useCanEditFees } from './use-can-edit-fees';
 import { Pencil, Trash2, X, ChevronDown, ChevronRight } from 'lucide-react';
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
-const CATEGORY_GROUPS = ['JSS', 'SS'];
 const ARMS = ['A', 'B', 'C'];
 
 interface FeeItem { id: string; name: string; amount: number; class_group: string | null; year_group: string | null; arm: string | null; pricing_tiers: Record<string, number | Record<string, number>> | null; term: string | null; academic_year: string | null; is_mandatory: boolean; class_name?: string; }
@@ -30,13 +30,17 @@ function feeClassLabel(item: FeeItem, classes: Class[]): string {
 }
 
 export default function FeeItemsTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
+  const CATEGORY_GROUPS = levelCategories(YEAR_GROUPS);
+  const schoolTerm = useSchoolTerm();
   const canEdit = useCanEditFees();
   const [items, setItems] = useState<FeeItem[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', amount: '', class_group: '', year_group: '', arm: '', pricing_tiers: '' as string, term: '', academic_year: '2025/2026', is_mandatory: true });
+  const [form, setForm] = useState({ name: '', amount: '', class_group: '', year_group: '', arm: '', pricing_tiers: '' as string, term: '', academic_year: '', is_mandatory: true });
   const [showBulk, setShowBulk] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; invoices: number; withPayments: number } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -55,12 +59,12 @@ export default function FeeItemsTab({ onRefresh }: { onRefresh: () => void }) {
 
   function openAdd() {
     setEditingId(null);
-    setForm({ name: '', amount: '', class_group: '', year_group: '', arm: '', pricing_tiers: '', term: '', academic_year: '2025/2026', is_mandatory: true });
+    setForm({ name: '', amount: '', class_group: '', year_group: '', arm: '', pricing_tiers: '', term: '', academic_year: schoolTerm.academicYear, is_mandatory: true });
     setShowModal(true);
   }
   function openEdit(i: FeeItem) {
     setEditingId(i.id);
-    setForm({ name: i.name, amount: String(i.amount), class_group: i.class_group || '', year_group: i.year_group || '', arm: i.arm || '', pricing_tiers: i.pricing_tiers ? JSON.stringify(i.pricing_tiers) : '', term: i.term || '', academic_year: i.academic_year || '2025/2026', is_mandatory: i.is_mandatory });
+    setForm({ name: i.name, amount: String(i.amount), class_group: i.class_group || '', year_group: i.year_group || '', arm: i.arm || '', pricing_tiers: i.pricing_tiers ? JSON.stringify(i.pricing_tiers) : '', term: i.term || '', academic_year: i.academic_year || schoolTerm.academicYear, is_mandatory: i.is_mandatory });
     setShowModal(true);
   }
 
@@ -317,26 +321,26 @@ export default function FeeItemsTab({ onRefresh }: { onRefresh: () => void }) {
             : `${confirmDelete.invoices} invoices were made from this fee. None has a payment. They will be deleted with the fee, and the students' balances will drop by the same amount. This cannot be undone.`}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)} />
-      {showBulk && <BulkCreateModal classes={classes} onClose={() => setShowBulk(false)} onDone={() => { setShowBulk(false); loadItems(); onRefresh(); }} />}
+      {showBulk && <BulkCreateModal classes={classes} term={schoolTerm.term} year={schoolTerm.academicYear} onClose={() => setShowBulk(false)} onDone={() => { setShowBulk(false); loadItems(); onRefresh(); }} />}
     </div>
   );
 }
 
-function BulkCreateModal({ classes, onClose, onDone }: { classes: Class[]; onClose: () => void; onDone: () => void }) {
+function BulkCreateModal({ classes, term, year, onClose, onDone }: { classes: Class[]; term: string; year: string; onClose: () => void; onDone: () => void }) {
+  const YEAR_GROUPS = useLevels().names;
+  const CATEGORY_GROUPS = levelCategories(YEAR_GROUPS);
   const activeYgs = [...new Set(classes.map(c => c.year_group).filter(Boolean) as string[])];
-  const hasJss = activeYgs.some(yg => yg.startsWith('JSS'));
-  const hasSs = activeYgs.some(yg => yg.startsWith('SS'));
-  const extraCols = [...(hasJss ? ['JSS'] : []), ...(hasSs ? ['SS'] : [])];
+  const extraCols = CATEGORY_GROUPS.filter(cg => activeYgs.some(yg => yg.startsWith(cg)));
   const columns = ['__all__', ...CATEGORY_GROUPS.filter(cg => extraCols.includes(cg)), ...YEAR_GROUPS.filter(yg => activeYgs.includes(yg))];
   const [rows, setRows] = useState<{ name: string; amounts: Record<string, string>; term: string; academic_year: string; is_mandatory: boolean }[]>([
-    { name: 'Tuition', amounts: {}, term: '1st Term', academic_year: '2025/2026', is_mandatory: true },
-    { name: 'PTA Levy', amounts: {}, term: '1st Term', academic_year: '2025/2026', is_mandatory: true },
+    { name: 'Tuition', amounts: {}, term, academic_year: year, is_mandatory: true },
+    { name: 'PTA Levy', amounts: {}, term, academic_year: year, is_mandatory: true },
   ]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   function addRow() {
-    setRows([...rows, { name: '', amounts: {}, term: '1st Term', academic_year: '2025/2026', is_mandatory: true }]);
+    setRows([...rows, { name: '', amounts: {}, term, academic_year: year, is_mandatory: true }]);
   }
   function removeRow(i: number) {
     setRows(rows.filter((_, idx) => idx !== i));
@@ -427,14 +431,14 @@ function BulkCreateModal({ classes, onClose, onDone }: { classes: Class[]; onClo
           <div className="flex items-center gap-4 pt-2">
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">Term</label>
-              <select value={rows[0]?.term || '1st Term'} onChange={e => setRows(rows.map(r => ({ ...r, term: e.target.value })))}
+              <select value={rows[0]?.term || term} onChange={e => setRows(rows.map(r => ({ ...r, term: e.target.value })))}
                 className="px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
                 {TERMS.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-muted mb-1">Academic year</label>
-              <input value={rows[0]?.academic_year || '2025/2026'} onChange={e => setRows(rows.map(r => ({ ...r, academic_year: e.target.value })))}
+              <input value={rows[0]?.academic_year || year} onChange={e => setRows(rows.map(r => ({ ...r, academic_year: e.target.value })))}
                 className="px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
             </div>
             <div className="flex items-center gap-2 pt-4">
