@@ -129,7 +129,7 @@ export default function ClassesTab() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <p className="text-xs text-muted">{classes.length} classes configured</p>
+        <p className="text-xs text-muted">{classes.length} {classes.length === 1 ? 'class' : 'classes'} configured</p>
         <div className="flex gap-2">
           <button onClick={() => setShowBuilder(true)} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">Build classes</button>
           <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2">+ Add Classes</button>

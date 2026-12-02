@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
-import { api, auth } from '@/lib/api';
+import { api, auth, type ExamChoice } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { Modal } from '@/components/ui/modal';
 import { useSchoolTerm } from '@/lib/use-school-term';
 import { ExamForm, KINDS, type GradingComponent } from './exam-form';
 
@@ -47,6 +48,10 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
   const [exams, setExams] = useState<Exam[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
+  const [choices, setChoices] = useState<ExamChoice[] | undefined>(undefined);
+  const [copying, setCopying] = useState<Exam | null>(null);
+  const [copyClasses, setCopyClasses] = useState<string[]>([]);
+  const [copyBusy, setCopyBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -77,6 +82,7 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
       setSubjects(s as Subject[]);
       setClasses(c as Class[]);
       void loadScales(s as Subject[]);
+      api.exams.choices().then(setChoices).catch(() => setChoices(undefined));
     } finally { setLoading(false); }
   }
 
@@ -96,14 +102,22 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
   function openAdd() { setEditId(null); setShowForm(true); }
   function openEdit(exam: Exam) { setEditId(exam.id); setShowForm(true); }
 
-  async function handleDuplicate(exam: Exam) {
-    if (!confirm(`Copy "${exam.title}" with all its questions into a new draft?`)) return;
+  function handleDuplicate(exam: Exam) { setCopying(exam); setCopyClasses(exam.classes); }
+
+  async function makeCopy() {
+    if (!copying || copyClasses.length === 0) return;
+    setCopyBusy(true);
     try {
-      await api.exams.duplicate(exam.id);
+      await api.exams.duplicate(copying.id, copyClasses);
       toast.success('Copied as a draft.');
+      setCopying(null);
       void loadAll();
     } catch { /* the server's reason is already shown */ }
+    finally { setCopyBusy(false); }
   }
+
+  const copyOptions = copying ? (choices?.find(c => c.subject === copying.subject)?.classes
+    ?? classes.filter(c => copying.classes.includes(c.id)).map(c => ({ id: c.id, name: c.name }))) : [];
 
   return (
     <div className="max-w-[1120px]">
@@ -161,9 +175,34 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
         )}
       </div>
 
+      {copying && (
+        <Modal title="Copy test or assignment" onClose={() => setCopying(null)} width={480}>
+          <div className="px-5 pb-5 space-y-4">
+            <p className="text-sm text-muted">&ldquo;{copying.title}&rdquo; is copied with all its questions as a new draft. Choose the classes it is for.</p>
+            <fieldset>
+              <legend className="sr-only">Classes</legend>
+              <div className="flex flex-wrap gap-2">
+                {copyOptions.map(c => (
+                  <label key={c.id} className={`flex items-center gap-2 px-3 min-h-9 rounded border text-sm cursor-pointer ${
+                    copyClasses.includes(c.id) ? 'border-brand bg-brand-soft font-medium' : 'border-line hover:bg-surface-2'}`}>
+                    <input type="checkbox" className="accent-brand" checked={copyClasses.includes(c.id)}
+                      onChange={() => setCopyClasses(prev => prev.includes(c.id) ? prev.filter(x => x !== c.id) : [...prev, c.id])} />
+                    {c.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCopying(null)}>Cancel</Button>
+              <Button onClick={makeCopy} disabled={copyBusy || copyClasses.length === 0}>{copyBusy ? 'Copying…' : 'Make a copy'}</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {showForm && (
         <ExamForm exam={editId ? exams.find(e => e.id === editId) ?? null : null}
-          subjects={subjects} classes={classes} componentsFor={componentsFor}
+          subjects={subjects} classes={classes} choices={choices} componentsFor={componentsFor}
           term={schoolTerm.term} year={schoolTerm.academicYear}
           onClose={() => setShowForm(false)} onSaved={() => void loadAll()} />
       )}

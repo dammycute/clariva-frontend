@@ -298,10 +298,36 @@ export const auth = {
   },
   /** Super admin makes another admin from an email. The details are emailed, and come back once. */
   async generateAdminLogin(payload: { email: string; first_name?: string; last_name?: string }) {
-    return request<{ email: string; password: string; emailed: boolean; user: Record<string, unknown> }>(
+    return request<{ email: string; emailed: boolean; link?: string; user: Record<string, unknown> }>(
       'POST', '/auth/admin/generate-login/', payload,
     );
   },
+  /** Staff sign in with a code sent to a confirmed phone. The answer is the same for every number. */
+  phoneLoginSend: (phone: string) => request<{ detail: string }>('POST', '/auth/phone-login/send-code/', { phone }),
+  async phoneLoginVerify(phone: string, code: string) {
+    const data = await request<{ access: string; refresh: string; role?: string }>(
+      'POST', '/auth/phone-login/verify/', { phone, code, device_id: getDeviceId() },
+    );
+    setTokens(data.access, data.refresh, data.role);
+    return data;
+  },
+  /** Forgotten password: a code goes to the email (if it is a staff email), then a new password. */
+  resetRequest: (email: string) => request<{ detail: string }>('POST', '/auth/password-reset/request/', { email }),
+  resetConfirm: (email: string, code: string, password: string) =>
+    request<{ detail: string }>('POST', '/auth/password-reset/confirm/', { email, code, password }),
+  /** A single-use link from an invitation email. */
+  setPasswordCheck: (token: string) =>
+    request<{ valid: boolean; first_name: string; email: string }>('POST', '/auth/set-password/check/', { token }),
+  setPassword: (token: string, password: string) =>
+    request<{ detail: string; email: string }>('POST', '/auth/set-password/', { token, password }),
+  /** Confirm the phone number or the email on your own account. */
+  phoneSendCode: (phone: string) => request<{ detail: string }>('POST', '/auth/phone/send-code/', { phone }),
+  phoneVerify: (phone: string, code: string) =>
+    request<{ verified: boolean; phone: string }>('POST', '/auth/phone/verify/', { phone, code }),
+  emailSendCode: () => request<{ detail: string }>('POST', '/auth/email/send-code/', {}),
+  emailVerify: (code: string) => request<{ verified: boolean }>('POST', '/auth/email/verify/', { code }),
+  /** Stop one kind of optional email, from the link inside it. */
+  unsubscribe: (token: string) => request<{ detail?: string }>('POST', '/messaging/unsubscribe/', { token }),
   logout() {
     const refresh = typeof window !== 'undefined' ? sessionStorage.getItem('refresh_token') : null;
     // Best-effort server-side revoke; local state is cleared regardless.
@@ -365,6 +391,30 @@ function createApi<T = unknown>(basePath: string) {
   };
 }
 
+export interface PortalCard {
+  id: string; term: string; academic_year: string;
+  grades: { subject: string; scores: Record<string, number | null>; total: number | null; grade: string | null }[];
+  total_score: number | null; total_possible: number | null; average: number | null; class_rank: number | null;
+  grading_key: { grade?: string; min?: number; label?: string }[] | unknown[]; released_at: string | null;
+}
+export interface PortalReportCards {
+  student: { id: string; full_name: string; admission_no: string | null; class_name: string | null };
+  school: string; cards: PortalCard[];
+}
+export interface PortalPayment {
+  id: string; kind: 'payment' | 'reversal'; amount: number; method: string; reference: string | null; date: string; reversed: boolean;
+}
+export interface PortalInvoice {
+  id: string; items: { name: string; amount_due: number }[]; amount_due: number; amount_paid: number; balance: number;
+  status: string; due_date: string | null; payments: PortalPayment[];
+}
+export interface PortalPayments {
+  student: { id: string; full_name: string; admission_no: string | null }; school: string; invoices: PortalInvoice[];
+}
+
+export interface NewsItem { id: string; title: string; body: string; published_at: string; by: string; read: boolean }
+export interface News { unread: number; items: NewsItem[] }
+
 export const portal = {
   children: () => request<Array<{
     id: string; full_name: string; admission_no: string; class_name: string | null;
@@ -373,11 +423,28 @@ export const portal = {
     latest_report_card: { term: string; academic_year: string; average: number } | null;
     attendance_rate: number | null;
   }>>('GET', '/portal/children/'),
+  /** Released report cards only. A parent names the child; a student gets their own. */
+  reportCards: (child?: string) =>
+    request<PortalReportCards>('GET', `/portal/report-cards/${child ? `?child=${encodeURIComponent(child)}` : ''}`),
+  /** Announcements meant for this person, with unread marks. Every role reads them here, parents included. */
+  news: () => request<News>('GET', '/portal/announcements/'),
+  readNews: (id: string) => request<{ read: boolean }>('POST', `/portal/announcements/${id}/read/`),
+  readAllNews: () => request<{ read: number }>('POST', '/portal/announcements/read_all/'),
+  /** A parent's view of one child's bills and payments. */
+  payments: (child: string) =>
+    request<PortalPayments>('GET', `/portal/payments/?child=${encodeURIComponent(child)}`),
 };
 
 const examsBase = createApi('/exams/exams/');
 
 /** What the server says after an answer save. `closed` means the attempt already ended. */
+export interface ExamChoice { subject: string; name: string; year_group: string | null; classes: { id: string; name: string }[] }
+export interface PublishCheck {
+  title: string; status: string; subject: string | null; classes: string[]; students: number;
+  questions: number; total_marks: number; duration_mins: number; start_time: string | null; end_time: string | null;
+  component: string | null; counts_as: string | null; scores: string;
+  blocking: string[]; warnings: string[]; can_publish: boolean;
+}
 export type ExamSaveReply = {
   closed: boolean;
   time_remaining?: number | null;
@@ -416,7 +483,21 @@ export const portalAddress = (schoolId?: string) =>
     url: string; wildcard_record: string; ready: boolean;
   }>('GET', `/schools/portal-address/${schoolId ? `?school=${schoolId}` : ''}`);
 
+export interface HomeData {
+  role: string; term: string; academic_year: string;
+  waiting?: { class_id: string | null; class_name: string; subject_id: string; subject_name: string; students: number; sent: string | null }[];
+  cards_to_release?: number;
+  attention?: { students_without_class: number; classes_without_form_teacher: number };
+  classes?: { id: string; name: string; attendance_taken: boolean; marks_not_sent: number }[];
+  sent_back?: { subject: string; class_name: string | null; note: string }[];
+  tests_published?: number;
+  fees?: { students_owing: number; outstanding: number; received_today: number };
+  exams_due?: { id: string; title: string; subject: string | null; open: boolean; ends: string | null }[];
+}
+
 export const api = {
+  /** What this person needs to see first, worked out from the school's real records. */
+  home: { get: () => request<HomeData>('GET', '/home/') },
   schools: createApi('/schools/'),
   gradingConfig: {
     get: (schoolId: number | string) => request<Record<string, unknown>>('GET', `/schools/${schoolId}/grading/`),
@@ -486,8 +567,14 @@ export const api = {
       request<ExamSaveReply>('POST', `/exams/sessions/${sessionId}/save/`, { answers }),
     submitExam: (sessionId: string | number, answers: Record<string, string>, tab_switches: number = 0, finished_in_time?: boolean) =>
       request<ExamResult>('POST', `/exams/sessions/${sessionId}/submit/`, { answers, tab_switches, finished_in_time }),
-    duplicate: (examId: string | number) =>
-      request('POST', `/exams/exams/${examId}/duplicate/`),
+    /** A copy as a draft. With `classes` it is made for those classes instead (they must take the subject). */
+    duplicate: (examId: string | number, classes?: string[]) =>
+      request('POST', `/exams/exams/${examId}/duplicate/`, classes ? { classes } : undefined),
+    /** Step 1: the subjects this person may set an exam for, each with the classes that take it. */
+    choices: () => request<ExamChoice[]>('GET', '/exams/exams/choices/'),
+    /** The page before publishing: what students will see, what blocks it and what is worth knowing. */
+    publishCheck: (examId: string | number) =>
+      request<PublishCheck>('GET', `/exams/exams/${examId}/publish_check/`),
     close: (examId: string | number) =>
       request<{ status: string; attempts_submitted: number }>('POST', `/exams/exams/${examId}/close/`),
     release: (examId: string | number) =>
@@ -501,7 +588,11 @@ export const api = {
     reset: (sessionId: string | number) =>
       request<{ reset: boolean }>('POST', `/exams/sessions/${sessionId}/reset/`),
   },
-  announcements: createApi('/comms/'),
+  announcements: {
+    ...createApi('/comms/'),
+    publish: (id: string) => request('POST', `/comms/${id}/publish/`),
+    unpublish: (id: string) => request('POST', `/comms/${id}/unpublish/`),
+  },
   notifications: createApi('/comms/notifications/'),
   analytics: {
     get: (schoolId: number | string) => request<{

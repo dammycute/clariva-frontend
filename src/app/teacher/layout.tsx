@@ -2,7 +2,7 @@
 
 import { PortalShell } from '@/components/portal-shell';
 import type { NavSection } from '@/components/sidebar';
-import { LayoutDashboard, Users, CheckCircle2, FileText, MonitorCheck, Calendar } from 'lucide-react';
+import { LayoutDashboard, Users, CheckCircle2, FileText, MonitorCheck, Calendar, Megaphone } from 'lucide-react';
 
 const icon = { size: 16, strokeWidth: 1.75 } as const;
 
@@ -16,6 +16,7 @@ const NAV: NavSection[] = [
     { label: 'Grades', href: '/teacher/grades', icon: <FileText {...icon} /> },
     { label: 'Tests & assignments', href: '/teacher/cbt', icon: <MonitorCheck {...icon} /> },
     { label: 'Timetable', href: '/teacher/timetable', icon: <Calendar {...icon} /> },
+    { label: 'Announcements', href: '/teacher/news', icon: <Megaphone {...icon} /> },
   ]},
 ];
 

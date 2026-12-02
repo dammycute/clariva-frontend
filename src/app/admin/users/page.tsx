@@ -41,7 +41,7 @@ export default function ConsoleUsers() {
   const [inviteLast, setInviteLast] = useState('');
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState('');
-  const [created, setCreated] = useState<{ email: string; password: string; emailed: boolean } | null>(null);
+  const [created, setCreated] = useState<{ email: string; link?: string; emailed: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -96,7 +96,7 @@ export default function ConsoleUsers() {
         first_name: inviteFirst.trim(),
         last_name: inviteLast.trim(),
       });
-      setCreated({ email: data.email, password: data.password, emailed: data.emailed });
+      setCreated({ email: data.email, link: data.link, emailed: data.emailed });
       setUsers(prev => [data.user as unknown as Person, ...prev]);
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : 'Could not create the account.');
@@ -106,8 +106,8 @@ export default function ConsoleUsers() {
   }
 
   async function copyCreds() {
-    if (!created) return;
-    await navigator.clipboard.writeText(`Email: ${created.email}\nPassword: ${created.password}`);
+    if (!created?.link) return;
+    await navigator.clipboard.writeText(created.link || '');
     setCopied(true);
   }
 
@@ -261,27 +261,29 @@ export default function ConsoleUsers() {
               <div className="px-5 py-4 space-y-4">
                 <p className="text-sm text-ink">
                   {created.emailed
-                    ? 'We emailed these details to the new admin. The password is not shown again.'
-                    : 'The email could not be sent. Share these details with the new admin yourself; the password is not shown again.'}
+                    ? 'We emailed an invitation to the new admin. They choose their own password from the link. It works once and expires in 7 days.'
+                    : 'The email could not be sent. Give the new admin this link yourself. It works once and expires in 7 days.'}
                 </p>
                 <dl className="rounded border border-line bg-page px-3 py-2.5 space-y-1.5 text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-muted text-xs">Email</dt>
                     <dd className="text-ink font-medium truncate">{created.email}</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <dt className="text-muted text-xs">Password</dt>
-                    <dd className="text-brand font-semibold font-mono">{created.password}</dd>
-                  </div>
+                  {created.link && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-muted text-xs">Link</dt>
+                      <dd className="text-brand font-mono text-xs break-all">{created.link}</dd>
+                    </div>
+                  )}
                 </dl>
                 <div className="flex justify-end gap-2">
-                  <button
+                  {created.link && <button
                     onClick={copyCreds}
                     className="h-10 px-4 rounded border border-line text-sm text-ink hover:bg-surface-2 cursor-pointer inline-flex items-center gap-1.5"
                   >
                     {copied ? <Check size={14} /> : <Copy size={14} />}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
+                    {copied ? 'Copied' : 'Copy link'}
+                  </button>}
                   <button
                     onClick={closeInvite}
                     className="h-10 px-4 rounded bg-brand text-brand-ink text-sm hover:opacity-90 cursor-pointer"

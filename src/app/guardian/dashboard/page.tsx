@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { ApiError, auth, portal } from '@/lib/api';
 import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Section, Figure } from '@/components/ui/report';
 import { Walkthrough } from '@/components/walkthrough';
@@ -36,6 +37,9 @@ export default function GuardianDashboard() {
       .then(u => setGuide(!u.must_change_password && u.walkthrough_done !== undefined && !u.walkthrough_done))
       .catch(() => {});
   }, []);
+
+  const [unread, setUnread] = useState(0);
+  useEffect(() => { portal.news().then(n => setUnread(n.unread)).catch(() => {}); }, []);
 
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -155,6 +159,7 @@ export default function GuardianDashboard() {
                 <Figure label="Paid" value={naira(child.fee_summary.total_paid)} />
                 <Figure label="Balance" value={naira(child.fee_summary.balance)} tone={child.fee_summary.balance > 0 ? 'danger' : 'success'} />
               </dl>
+              <p className="mt-3 text-[13px]"><Link href={`/guardian/payments?child=${child.id}`} className="text-brand underline underline-offset-2">See payments and get receipts</Link></p>
             </Section>
             </div>
 
@@ -167,6 +172,9 @@ export default function GuardianDashboard() {
               ) : (
                 <p className="text-sm text-muted">No report cards have been released yet.</p>
               )}
+              {child.latest_report_card && (
+                <p className="mt-3 text-[13px]"><Link href={`/guardian/results?child=${child.id}`} className="text-brand underline underline-offset-2">Open report cards and download</Link></p>
+              )}
             </Section>
             </div>
 
@@ -178,6 +186,13 @@ export default function GuardianDashboard() {
               ) : (
                 <p className="text-sm text-muted">No attendance has been recorded yet.</p>
               )}
+            </Section>
+
+            <Section title="News from the school">
+              <p className="text-sm text-muted">
+                {unread > 0 ? `${unread} new announcement${unread === 1 ? '' : 's'}.` : 'No new announcements.'}{' '}
+                <Link href="/guardian/news" className="text-brand underline underline-offset-2">Read announcements</Link>
+              </p>
             </Section>
 
             {child.recent_notifications && child.recent_notifications.length > 0 && (

@@ -22,6 +22,8 @@ interface SystemStats {
   }[];
 }
 
+interface SetupRow { id: string; name: string; subdomain: string; age_days: number; done: number; total: number; next_step: number | null; students: number; stuck: boolean }
+
 type Attention = { tone: 'danger' | 'warning' | 'info'; text: string; action: string; href: string };
 
 const dot = { danger: 'bg-danger', warning: 'bg-warning', info: 'bg-muted' } as const;
@@ -31,6 +33,9 @@ export default function ConsoleOverview() {
   const [schools, setSchools] = useState<AdminSchool[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [setup, setSetup] = useState<SetupRow[] | null>(null);
+  const [setupFailed, setSetupFailed] = useState(false);
+  useEffect(() => { request<SetupRow[]>('GET', '/schools/setup-overview/').then(setSetup).catch(() => setSetupFailed(true)); }, []);
 
   useEffect(() => {
     (async () => {
@@ -152,6 +157,27 @@ export default function ConsoleOverview() {
                 ))}
               </ul>
             )}
+          </Panel>
+
+          <Panel title="Schools stuck in setup" aside={setup ? `${setup.filter(r => r.stuck).length} stuck` : undefined}>
+            {setupFailed ? <p role="alert" className="px-4 py-5 text-sm text-danger">We could not load setup progress. Refresh to try again.</p>
+              : !setup ? <p role="status" className="px-4 py-5 text-sm text-muted">Loading…</p>
+              : setup.filter(r => r.stuck).length === 0 ? <p className="px-4 py-5 text-sm text-muted">No school has stopped part way.</p>
+              : (
+                <ul className="divide-y divide-line">
+                  {setup.filter(r => r.stuck).slice(0, 8).map(r => (
+                    <li key={r.id}>
+                      <Link href={`/admin/schools/${r.id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface-2 transition-colors">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-ink truncate">{r.name}</span>
+                          <span className="block text-[13px] text-muted truncate">{r.age_days} {r.age_days === 1 ? 'day' : 'days'} old · {r.students} {r.students === 1 ? 'student' : 'students'}</span>
+                        </span>
+                        <span className="text-[13px] text-muted shrink-0 tabular-nums">{r.done} of {r.total} steps</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
           </Panel>
 
           <Panel title="Newest schools" action={<Link href="/admin/schools" className="text-[13px] text-brand hover:underline">All schools</Link>}>

@@ -4,7 +4,7 @@ import { PortalShell } from '@/components/portal-shell';
 import type { NavSection } from '@/components/sidebar';
 import {
   LayoutDashboard, School, BookOpen, Calendar, CheckCircle2,
-  FileText, FileSignature, MonitorCheck, Users, ClipboardList, Banknote,
+  FileText, FileSignature, MonitorCheck, Users, ClipboardList, Banknote, Megaphone,
 } from 'lucide-react';
 
 const icon = { size: 16, strokeWidth: 1.75 } as const;
@@ -29,6 +29,7 @@ const NAV: NavSection[] = [
   ]},
   { section: 'Administration', items: [
     { label: 'Teachers', href: '/principal/teachers', icon: <Users {...icon} /> },
+    { label: 'Announcements', href: '/principal/comms', icon: <Megaphone {...icon} /> },
     { label: 'Activity log', href: '/principal/audit', icon: <ClipboardList {...icon} /> },
   ]},
 ];
