@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/modal';
 import { TextField } from '@/components/ui/text-field';
 import { SummaryStrip, Stat, Panel } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
+import { PublishCheckDialog } from '@/components/cbt/publish-check';
 
 interface Question {
   id: string; exam: string; body: string; question_type: string;
@@ -64,6 +65,7 @@ export function ExamEditor({ base }: { base: string }) {
   const [saving, setSaving] = useState(false);
   const [qForm, setQForm] = useState(EMPTY_Q);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const locked = attempts > 0;   // questions are the marking key once students have started
 
@@ -221,6 +223,10 @@ export function ExamEditor({ base }: { base: string }) {
 
   return (
     <div className="max-w-[1120px]">
+      {checking && (
+        <PublishCheckDialog examId={id} questions={questions} busy={busy} onClose={() => setChecking(false)}
+          onPublish={async () => { await changeStatus('published'); setChecking(false); }} />
+      )}
       <header className="mb-6">
         <Link href={`${base}/cbt`} className="text-[13px] text-muted hover:text-ink">&larr; All exams</Link>
         <div className="flex items-start justify-between gap-4 flex-wrap mt-2">
@@ -232,7 +238,7 @@ export function ExamEditor({ base }: { base: string }) {
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Link href={`${base}/cbt/results/${id}`} className="inline-flex items-center h-11 px-4 rounded border border-line bg-surface text-sm font-medium text-ink hover:bg-surface-2">Results</Link>
-            {exam.status === 'draft' && <Button onClick={() => changeStatus('published')} disabled={busy}>Publish</Button>}
+            {exam.status === 'draft' && <Button onClick={() => setChecking(true)} disabled={busy}>Check and publish</Button>}
             {exam.status === 'published' && <Button variant="secondary" onClick={closeNow} disabled={busy}>Close exam</Button>}
             {exam.status === 'published' && !locked && (
               <Button variant="secondary" onClick={() => changeStatus('draft', 'Move this exam back to draft? Students will no longer see it.')} disabled={busy}>Back to draft</Button>
