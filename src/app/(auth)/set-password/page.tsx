@@ -12,12 +12,17 @@ import { PasswordField } from '@/components/ui/text-field';
 type Check = { state: 'checking' } | { state: 'bad'; why: string } | { state: 'ok'; name: string; email: string } | { state: 'saved'; email: string };
 
 function SetPassword() {
-  const token = useSearchParams().get('token') || '';
+  const fromUrl = useSearchParams().get('token') || '';
+  const [token] = useState(fromUrl); // kept once, so the secret can leave the address bar
   const [check, setCheck] = useState<Check>({ state: 'checking' });
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (fromUrl) window.history.replaceState(null, '', window.location.pathname);
+  }, [fromUrl]);
 
   useEffect(() => {
     if (!token) { setCheck({ state: 'bad', why: 'This link is not complete. Open it again from your email.' }); return; }
