@@ -330,6 +330,15 @@ export interface Level {
   next_level: string | null; next_level_name: string | null;
 }
 
+/** The marks and grade letters used for one section or year group. */
+export interface GradingScale {
+  section: Level['section'] | null;
+  is_custom: boolean;
+  components: { key: string; label: string; max: number; enabled: boolean }[];
+  grade_boundaries: { name: string; min_pct: number }[];
+  total_possible: number;
+}
+
 function createApi<T = unknown>(basePath: string) {
   const id = (p: string) => `${basePath}${p}/`.replace('//', '/');
   return {
@@ -409,6 +418,18 @@ export const api = {
   gradingConfig: {
     get: (schoolId: number | string) => request<Record<string, unknown>>('GET', `/schools/${schoolId}/grading/`),
     update: (schoolId: number | string, data: Record<string, unknown>) => request<Record<string, unknown>>('PUT', `/schools/${schoolId}/grading/`, data),
+    /** The scale a year group is marked with (its section's scale, else the school default). */
+    forYearGroup: (schoolId: number | string, yearGroup: string) =>
+      request<GradingScale>('GET', `/schools/${schoolId}/grading/?year_group=${encodeURIComponent(yearGroup)}`),
+    /** One section's scale. Saving it overrides the starting scale; `reset` goes back to it. */
+    section: {
+      get: (schoolId: number | string, section: Level['section']) =>
+        request<GradingScale>('GET', `/schools/${schoolId}/grading/?section=${section}`),
+      save: (schoolId: number | string, section: Level['section'], data: Pick<GradingScale, 'components' | 'grade_boundaries'>) =>
+        request<GradingScale>('PUT', `/schools/${schoolId}/grading/?section=${section}`, data),
+      reset: (schoolId: number | string, section: Level['section']) =>
+        request<GradingScale>('DELETE', `/schools/${schoolId}/grading/?section=${section}`),
+    },
   },
   locations: {
     states: createApi<{ id: number; name: string; code: string }>('/locations/states/'),

@@ -1,5 +1,6 @@
 'use client';
 
+import { useGrading } from '@/lib/use-grading';
 import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
@@ -17,7 +18,6 @@ interface Grade {
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
-interface GradingConfig { id?: string; school: number; components: { key: string; label: string; max: number; enabled: boolean }[]; grade_boundaries: { name: string; min_pct: number }[]; }
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
@@ -44,7 +44,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   const [students, setStudents] = useState<Student[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [existingGrades, setExistingGrades] = useState<Grade[]>([]);
-  const [grading, setGrading] = useState<GradingConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -61,7 +60,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
     setLoading(true);
     setError('');
     try {
-      const me = await auth.me();
       const [clsRes, stuRes, subRes, gdRes] = await Promise.all([
         api.classes.list(),
         api.students.list({ status: 'active' }),
@@ -73,10 +71,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       setSubjects(subRes as Subject[]);
       setExistingGrades(gdRes as Grade[]);
 
-      if (me?.school_id) {
-        const gc = await api.gradingConfig.get(me.school_id) as unknown as GradingConfig;
-        setGrading(gc);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
@@ -85,13 +79,14 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   }
   useEffect(() => { loadAll(); }, []);
 
+  const selectedCls = clsList.find(c => String(c.id) === selectedClass);
+  const yg = selectedCls?.year_group || '';
+  const { grading } = useGrading(yg || null);
   const activeComponents = (grading?.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
   const totalMaxPossible = activeComponents.reduce((sum, c) => sum + c.max, 0);
 
-  const selectedCls = clsList.find(c => String(c.id) === selectedClass);
-  const yg = selectedCls?.year_group || '';
   const classStudents = students.filter(s => String(s.class_group) === selectedClass);
   const ygSubjects = subjects.filter(s => s.year_group === yg);
 

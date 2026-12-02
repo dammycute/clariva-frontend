@@ -21,7 +21,10 @@ vi.mock('@/lib/api', () => ({
       { id: 'st1', first_name: 'Ada', last_name: 'Lovelace', admission_no: 'A1', class_group: 'c1' },
     ]) },
     grades: { list: (...a: unknown[]) => gradesList(...a) },
-    gradingConfig: { get: () => Promise.resolve({ components: [
+    gradingConfig: { forYearGroup: () => Promise.resolve({ components: [
+      { key: 'ca1', label: 'CA 1', max: 10, enabled: true },
+      { key: 'exam', label: 'Exam', max: 70, enabled: true },
+    ] }), get: () => Promise.resolve({ components: [
       { key: 'ca1', label: 'CA 1', max: 10, enabled: true },
       { key: 'exam', label: 'Exam', max: 70, enabled: true },
     ] }) },

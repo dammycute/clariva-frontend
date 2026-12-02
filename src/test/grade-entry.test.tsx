@@ -36,6 +36,13 @@ vi.mock('@/lib/api', () => ({
       update: (...args: unknown[]) => gradesUpdate(...args),
     },
     gradingConfig: {
+      forYearGroup: () => Promise.resolve({
+        components: [
+          { key: 'ca1', label: 'CA 1', max: 10, enabled: true },
+          { key: 'exam', label: 'Exam', max: 70, enabled: true },
+        ],
+        grade_boundaries: [{ name: 'A1', min_pct: 75 }, { name: 'F9', min_pct: 0 }],
+      }),
       get: () => Promise.resolve({
         components: [
           { key: 'ca1', label: 'CA 1', max: 10, enabled: true },

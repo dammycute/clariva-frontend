@@ -1,10 +1,12 @@
 'use client';
+import { useGrading } from '@/lib/use-grading';
 import { useState, useEffect } from 'react';
-import { api, auth, request } from '@/lib/api';
+import { api, request } from '@/lib/api';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
 import { TERM_NAMES, useSchoolTerm } from '@/lib/use-school-term';
 import { markProblem } from '@/lib/mark-check';
 import { TermLoadError } from '@/components/term-error';
+import { LoadError } from '@/components/load-error';
 import ConfirmDialog from '@/components/confirm-dialog';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
@@ -52,8 +54,10 @@ export default function TeacherGradesPage() {
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [cfg, setCfg] = useState<GradeConfig>({ components: [] });
 
+  const selectedYearGroup = classes.find(c => String(c.id) === selectedClass)?.year_group || null;
+  const { grading: cfg0, failed: gradingFailed, retry: retryGrading } = useGrading(selectedYearGroup);
+  const cfg: GradeConfig = cfg0 ?? { components: [] };
   const components = (cfg.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
@@ -76,7 +80,6 @@ export default function TeacherGradesPage() {
 
   useEffect(() => {
     (async () => {
-      const me = await auth.me();
       const [mySubs, cls] = await Promise.all([
         api.subjects.list({ teacher_id: 'me' }) as Promise<Subject[]>,
         api.classes.list({ teacher_id: 'me' }) as unknown as Promise<Cls[]>,
@@ -84,12 +87,6 @@ export default function TeacherGradesPage() {
       setClasses(cls);
       setFormTeacherClasses(cls.filter(c => c.form_teacher));
 
-      if (me?.school_id) {
-        try {
-          const gc = await api.gradingConfig.get(me.school_id) as unknown as GradeConfig;
-          setCfg(gc);
-        } catch { /* use defaults */ }
-      }
 
       const seen = new Set(mySubs.map(s => s.id));
       const allSubs = [...mySubs];
@@ -269,7 +266,9 @@ export default function TeacherGradesPage() {
         </div>
       )}
 
-      {selectedClass && selectedSubject && components.length === 0 && (
+      {selectedClass && gradingFailed && <LoadError what="the marking scale for this class" onRetry={retryGrading} />}
+
+      {selectedClass && selectedSubject && cfg0 && components.length === 0 && (
         <div className="bg-warning/10 border border-warning/30 text-warning rounded p-4 text-xs mb-4">
           No marking components are switched on in your school&apos;s grading settings.
         </div>

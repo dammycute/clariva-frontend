@@ -1,6 +1,7 @@
 'use client';
+import { useGrading } from '@/lib/use-grading';
 import { useState, useEffect } from 'react';
-import { api, auth, request } from '@/lib/api';
+import { api, request } from '@/lib/api';
 import { Check, X, RotateCcw } from 'lucide-react';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { Modal } from '@/components/ui/modal';
@@ -40,20 +41,11 @@ export default function PrincipalGradesPage() {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [message, setMessage] = useState('');
-  const [components, setComponents] = useState<{ key: string; label: string; max: number; enabled: boolean }[]>([]);
 
   useEffect(() => {
     Promise.all([api.classes.list(), api.subjects.list()]).then(([c, s]) => {
       setClsList(c as Cls[]);
       setSubjects(s as Subject[]);
-    });
-    auth.me().then(me => {
-      if (me?.school_id) {
-        api.gradingConfig.get(me.school_id).then((gc: unknown) => {
-          const cfg = gc as { components?: { key: string; label: string; max: number }[] };
-          setComponents((cfg.components || []) as { key: string; label: string; max: number; enabled: boolean }[]);
-        }).catch(() => {});
-      }
     });
   }, []);
 
@@ -110,6 +102,8 @@ export default function PrincipalGradesPage() {
   }
 
   const currentCls = clsList.find(c => String(c.id) === selectedClass);
+  const { grading } = useGrading(currentCls?.year_group || null);
+  const components = (grading?.components || []).filter(c => c.enabled !== false);
   const ygSubjects = subjects.filter(s => s.year_group === currentCls?.year_group);
 
   return (

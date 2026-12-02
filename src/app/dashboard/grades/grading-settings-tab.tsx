@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { api, auth } from '@/lib/api';
+import { api, auth, type Level } from '@/lib/api';
+import { useLevels } from '@/lib/use-levels';
+import { LoadError } from '@/components/load-error';
 import { X } from 'lucide-react';
 
 interface GradeBoundary { name: string; min_pct: number; }
@@ -24,7 +26,20 @@ const DEFAULT_COMPONENTS = [
   { key: 'exam', label: 'Exam', max: 70, enabled: true },
 ];
 
+type Target = 'default' | 'primary' | 'early_years';
+const TARGET_LABELS: Record<Target, string> = {
+  default: 'Secondary (JSS and SS)', primary: 'Primary', early_years: 'Early years',
+};
+
 export default function GradingSettingsTab() {
+  const levelList = useLevels();
+  const [target, setTarget] = useState<Target>('default');
+  const [isCustom, setIsCustom] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const onSections = new Set(levelList.levels.map(l => l.section));
+  const targets = (['default', 'primary', 'early_years'] as Target[]).filter(
+    t => t === 'default' || onSections.has(t as Level['section']));
   const [config, setConfig] = useState<GradingConfig>({
     components: DEFAULT_COMPONENTS,
     grade_boundaries: WAEC_BOUNDARIES,
@@ -35,17 +50,25 @@ export default function GradingSettingsTab() {
   const [message, setMessage] = useState('');
 
   useEffect(() => {
+    if (target === 'early_years') { setLoading(false); setLoadFailed(false); return; }
+    let live = true;
+    setLoading(true); setLoadFailed(false); setMessage('');
     (async () => {
       try {
         const me = await auth.me();
-        if (me?.school_id) {
+        if (!me?.school_id) throw new Error('no school');
+        if (target === 'default') {
           const gc = await api.gradingConfig.get(me.school_id) as unknown as GradingConfig;
-          setConfig(prev => ({ ...prev, ...gc, school: me.school_id! }));
+          if (live) { setConfig(prev => ({ ...prev, ...gc, school: me.school_id! })); setIsCustom(false); }
+        } else {
+          const scale = await api.gradingConfig.section.get(me.school_id, target);
+          if (live) { setConfig(prev => ({ ...prev, components: scale.components, grade_boundaries: scale.grade_boundaries })); setIsCustom(scale.is_custom); }
         }
-      } catch { /* use defaults */ }
-      setLoading(false);
+      } catch { if (live) setLoadFailed(true); }
+      if (live) setLoading(false);
     })();
-  }, []);
+    return () => { live = false; };
+  }, [target, attempt]);
 
   function updateComponentField(idx: number, field: 'label' | 'max' | 'enabled', value: string | number | boolean) {
     setConfig(prev => {
@@ -91,13 +114,31 @@ export default function GradingSettingsTab() {
       const me = await auth.me();
       if (!me?.school_id) { setMessage('No school ID'); setSaving(false); return; }
       const sorted = [...config.grade_boundaries].sort((a, b) => b.min_pct - a.min_pct);
-      await api.gradingConfig.update(me.school_id, { ...config, grade_boundaries: sorted });
+      if (target === 'default') {
+        await api.gradingConfig.update(me.school_id, { ...config, grade_boundaries: sorted });
+      } else {
+        const saved = await api.gradingConfig.section.save(me.school_id, target as Level['section'],
+          { components: config.components, grade_boundaries: sorted });
+        setIsCustom(saved.is_custom);
+      }
       setMessage('Grading settings saved.');
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setSaving(false);
     }
+  }
+
+  async function useStartingScale() {
+    if (!window.confirm('Go back to the starting scale for this section? Your own changes will be removed.')) return;
+    try {
+      const me = await auth.me();
+      if (!me?.school_id) return;
+      const scale = await api.gradingConfig.section.reset(me.school_id, target as Level['section']);
+      setConfig(prev => ({ ...prev, components: scale.components, grade_boundaries: scale.grade_boundaries }));
+      setIsCustom(false);
+      setMessage('Grading settings saved. This section is back on its starting scale.');
+    } catch { /* request() shows why */ }
   }
 
   const enabledComponents = config.components.filter(c => c.enabled !== false);
@@ -107,14 +148,39 @@ export default function GradingSettingsTab() {
     <div>
       <div className="max-w-2xl">
         <h3 className="text-lg font-semibold text-ink mb-1">Grading Configuration</h3>
-        <p className="text-xs text-muted mb-4">Set the maximum scores and grade boundaries for your school.</p>
+        <p className="text-xs text-muted mb-4">Set the maximum scores and grade boundaries. Each section can be marked its own way.</p>
+
+        {targets.length > 1 && (
+          <div role="tablist" aria-label="Section" className="flex flex-wrap gap-2 mb-4">
+            {targets.map(t => (
+              <button key={t} role="tab" aria-selected={target === t} onClick={() => setTarget(t)}
+                className={`text-sm px-3.5 py-2 rounded border ${target === t ? 'bg-brand text-brand-ink border-brand' : 'bg-surface border-line text-muted hover:bg-surface-2'}`}>
+                {TARGET_LABELS[t]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {target === 'early_years' && (
+          <p className="text-sm text-muted bg-surface border border-line rounded p-5">
+            Early years pupils do not get marks yet. Comment-style reports (such as &quot;Can count to 10&quot;) are planned.
+          </p>
+        )}
+        {target !== 'early_years' && loadFailed && <LoadError what="the grading settings" onRetry={() => setAttempt(n => n + 1)} />}
+        {target === 'primary' && !loadFailed && (
+          <p className="text-xs text-muted mb-3">
+            {isCustom ? 'This is your own scale for Primary.' : 'This is the starting scale for Primary. Change it and save to make it your own.'}
+            {isCustom && <> <button onClick={useStartingScale} className="underline text-brand">Go back to the starting scale</button></>}
+          </p>
+        )}
 
         {message && (
-          <div className={`px-4 py-2 rounded text-xs mb-3 ${message.includes('Saved') ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>
+          <div className={`px-4 py-2 rounded text-xs mb-3 ${/saved/i.test(message) ? 'bg-success/10 text-success' : 'bg-danger-soft text-danger'}`}>
             {message}
           </div>
         )}
 
+        {target !== 'early_years' && !loadFailed && (<>
         <div className="bg-surface border border-line rounded p-5 mb-4">
           <h4 className="text-sm font-semibold text-ink mb-3">Assessment Components</h4>
           <div className="space-y-3">
@@ -177,6 +243,7 @@ export default function GradingSettingsTab() {
           className="text-sm px-6 py-2.5 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
           {saving ? 'Saving…' : 'Save Grading Settings'}
         </button>
+        </>)}
       </div>
     </div>
   );

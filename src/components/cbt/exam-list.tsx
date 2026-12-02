@@ -78,6 +78,12 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [grading, setGrading] = useState<GradingComponent[]>([]);
+  // Each section can be marked its own way, so the "out of" comes from the subject's year group.
+  const [scales, setScales] = useState<Record<string, GradingComponent[]>>({});
+  const componentsFor = (subjectId: string | null | undefined) => {
+    const yg = subjects.find(s => s.id === subjectId)?.year_group;
+    return (yg && scales[yg]) || grading;
+  };
 
   useEffect(() => { void loadAll(); }, []);
 
@@ -96,7 +102,21 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
       setExams(e as Exam[]);
       setSubjects(s as Subject[]);
       setClasses(c as Class[]);
+      void loadScales(s as Subject[]);
     } finally { setLoading(false); }
+  }
+
+  async function loadScales(list: Subject[]) {
+    try {
+      const me = await auth.me();
+      if (!me.school_id) return;
+      const groups = [...new Set(list.map(s => s.year_group).filter(Boolean))] as string[];
+      const found = await Promise.all(groups.map(async yg => {
+        const scale = await api.gradingConfig.forYearGroup(me.school_id!, yg);
+        return [yg, scale.components] as const;
+      }));
+      setScales(Object.fromEntries(found));
+    } catch { /* the school default is shown instead */ }
   }
 
   function openAdd() {
@@ -198,7 +218,7 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
                     <p className="text-[13px] text-muted mt-0.5">
                       {exam.subject_name || 'No subject'} · {exam.class_name || 'No class chosen'} · {exam.duration_mins} min · {exam.question_count} questions · {exam.total_marks} marks · pass mark {exam.pass_mark}%
                     </p>
-                    <p className="text-[13px] text-muted">{countsAsText(exam, grading)}</p>
+                    <p className="text-[13px] text-muted">{countsAsText(exam, componentsFor(exam.subject))}</p>
                     <p className="text-[13px] text-muted">
                       {exam.release_mode === 'on_release'
                         ? (exam.results_released ? 'Results released' : 'Results held until you release them')
@@ -253,7 +273,7 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
               <select id="exam-counts" value={form.component} onChange={e => setForm({ ...form, component: e.target.value })}
                 className="w-full h-11 px-3 rounded border border-line bg-surface text-sm text-ink outline-none focus:border-brand">
                 {COUNTS_AS.map(o => {
-                  const max = grading.find(g => g.key === o.value)?.max;
+                  const max = componentsFor(form.subject).find(g => g.key === o.value)?.max;
                   return <option key={o.value} value={o.value}>{o.label}{o.value && max ? ` (out of ${max})` : ''}</option>;
                 })}
               </select>
