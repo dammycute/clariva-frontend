@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Section, Figure } from '@/components/ui/report';
 import { Walkthrough } from '@/components/walkthrough';
+import { Logo } from '@/components/logo';
 
 interface NotificationItem {
   id: string; type: string; title: string; message: string; read: boolean; created_at: string;
@@ -71,7 +72,7 @@ export default function GuardianDashboard() {
 
   const header = (
     <header className="flex items-center justify-between mb-10">
-      <span className="text-lg font-semibold text-ink">Clarriva</span>
+      <Logo className="h-6 w-auto" />
       <Button variant="secondary" onClick={handleLogout} className="h-9 px-3">Sign out</Button>
     </header>
   );

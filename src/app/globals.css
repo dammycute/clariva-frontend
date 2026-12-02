@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --navy: #0D2B55;
+  --navy: #1619E4;
   --navy-light: #1A3F6E;
   --growth: #1A7A4A;
   --growth-light: #DCFCE7;
@@ -11,7 +11,7 @@
   --off-white: #F7F9FC;
   --white: #FFFFFF;
   --border: var(--c-line);
-  --text: #0D2B55;
+  --text: #1619E4;
   --muted: #64748B;
   --red: #B91C1C;
   --red-light: #FEE2E2;
@@ -25,16 +25,21 @@
   --c-surface: #FFFFFF;
   --c-surface-2: #F0F4FA;
   --c-line: #DDE5F0;
-  --c-ink: #0F172A;
+  --c-ink: #14145A;
   --c-muted: #64748B;
-  --c-brand: #0D2B55;
+  --c-brand: #1619E4;
   --c-brand-ink: #FFFFFF;
-  --c-brand-soft: #E8F0FA;
+  --c-brand-soft: #E8E8FC;
   --c-success: #1A7A4A;
   --c-warning: #B45309;
   --c-danger: #B91C1C;
   --c-danger-soft: #FEF2F2;
-  --c-ring: #0D2B55;
+  --c-ring: #1619E4;
+  --c-logo-word: #14145A;
+  --c-logo-mark: #1619E4;
+  --c-accent: #FD7708;
+  --c-mint: #32FE9F;
+  --c-cream: #FFF0E4;
 }
 
 /* Dark values. Applied when <html data-theme="dark"> (see lib/theme.ts and the
@@ -46,14 +51,16 @@
   --c-line: #243247;
   --c-ink: #E6EDF7;
   --c-muted: #93A4BC;
-  --c-brand: #7FA6E6;
+  --c-brand: #8E90FF;
   --c-brand-ink: #0B1220;
-  --c-brand-soft: #172A4A;
+  --c-brand-soft: #1B1C5C;
   --c-success: #4CC38A;
   --c-warning: #E0A04A;
   --c-danger: #F08A8A;
   --c-danger-soft: #3A1A1D;
-  --c-ring: #7FA6E6;
+  --c-ring: #8E90FF;
+  --c-logo-word: #E6EDF7;
+  --c-logo-mark: #8E90FF;
   color-scheme: dark;
 }
 
@@ -62,10 +69,10 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist);
   --font-display: var(--font-fraunces), Georgia, serif;
-  --color-navy: #0D2B55;
+  --color-navy: #14145A;
   --color-growth: #1A7A4A;
   --color-gold: #D4930A;
-  --color-sky: #E8F0FA;
+  --color-sky: #E8E8FC;
 
   --color-page: var(--c-page);
   --color-surface: var(--c-surface);
@@ -80,6 +87,9 @@
   --color-warning: var(--c-warning);
   --color-danger: var(--c-danger);
   --color-danger-soft: var(--c-danger-soft);
+  --color-accent: var(--c-accent);
+  --color-mint: var(--c-mint);
+  --color-cream: var(--c-cream);
 }
 
 body {
@@ -147,20 +157,22 @@ body {
 /* Landing page theme: a warm cream page with soft tints. Scoped, so the app itself is unchanged. */
 .landing {
   color-scheme: light;
-  --c-page: #FBF8F3;
+  --c-page: #FFF0E4;
   --c-surface: #FFFFFF;
-  --c-surface-2: #F4EFE6;
-  --c-line: #E9E1D4;
-  --c-ink: #0F172A;
+  --c-surface-2: #FBE3D0;
+  --c-line: #F0D5BF;
+  --c-ink: #14145A;
   --c-muted: #64748B;
-  --c-brand: #0D2B55;
+  --c-brand: #1619E4;
   --c-brand-ink: #FFFFFF;
-  --c-brand-soft: #E8F0FA;
+  --c-brand-soft: #E8E8FC;
   --c-success: #1A7A4A;
   --c-warning: #B45309;
   --c-danger: #B91C1C;
   --c-danger-soft: #FEF2F2;
-  --c-ring: #0D2B55;
+  --c-ring: #1619E4;
+  --c-logo-word: #14145A;
+  --c-logo-mark: #1619E4;
   --tint-sky: #E3EEFB;
   --tint-mint: #DDF3E5;
   --tint-gold: #FCEFC8;
@@ -169,8 +181,8 @@ body {
   --glow-opacity: 0.75;
 }
 /* Keep the page edges light too when the visitor's device is set to dark. */
-html:has(.landing) { color-scheme: light; background: #FBF8F3; }
-body:has(.landing) { background: #FBF8F3; color: #0F172A; }
+html:has(.landing) { color-scheme: light; background: #FFF0E4; }
+body:has(.landing) { background: #FFF0E4; color: #14145A; }
 .landing { background: var(--c-page); }
 
 /* Soft sunrise glow behind the hero. */

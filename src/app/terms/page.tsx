@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Logo } from '@/components/logo';
 
 export const metadata = { title: 'Terms of service | Clarriva' };
 
@@ -46,7 +47,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-dvh bg-page">
       <main className="max-w-2xl mx-auto px-6 py-10">
-        <Link href="/" className="text-lg font-semibold text-ink">Clarriva</Link>
+        <Link href="/" aria-label="Clarriva home"><Logo className="h-6 w-auto" /></Link>
 
         <h1 className="text-3xl font-semibold text-ink tracking-tight mt-10 text-balance">Terms of service</h1>
 
