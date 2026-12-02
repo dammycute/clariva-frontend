@@ -1,10 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import toast from 'react-hot-toast';
+import { useState, useEffect } from 'react';
 import { api, request, ApiError } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
-import { ImportCheckDialog, type ImportCheck } from './import-check';
+import { ImportWizard } from '@/components/import-wizard';
 import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table';
@@ -53,13 +52,7 @@ export default function StaffPage() {
 
   const [creating, setCreating] = useState<string | null>(null);
   const [creds, setCreds] = useState<{ email: string; password: string } | null>(null);
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{
-    created: number; errors: string[];
-    credentials?: { name: string; email: string; password: string; role: string }[];
-  } | null>(null);
-  const [check, setCheck] = useState<ImportCheck | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [showImport, setShowImport] = useState(false);
 
   useEffect(() => { loadStaff(); }, []);
 
@@ -150,45 +143,6 @@ export default function StaffPage() {
     if (await newPassword(id)) loadStaff();
   }
 
-  /** First only a check: the server saves nothing and says who it would add. */
-  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImporting(true);
-    try {
-      const csv = await file.text();
-      const checked = await request<Omit<ImportCheck, 'csv'>>('POST', '/staff/import_csv/', { csv, check_only: true });
-      setCheck({ ...checked, csv });
-    } catch (err) {
-      if (!(err instanceof ApiError)) toast.error('Failed to read that file');   // request() shows the rest
-    }
-    finally { setImporting(false); if (fileRef.current) fileRef.current.value = ''; }
-  }
-
-  async function confirmImport() {
-    if (!check || importing) return;
-    setImporting(true);
-    try {
-      const result = await request<NonNullable<typeof importResult> & Omit<ImportCheck, 'csv'>>(
-        'POST', '/staff/import_csv/', { csv: check.csv });
-      // Something may have changed since the check; then nothing was saved and we show why.
-      if (result.errors.length > 0) { setCheck({ ...result, csv: check.csv }); return; }
-      setCheck(null);
-      setImportResult(result);
-      loadStaff();
-    } catch { /* request() shows why; nothing was saved */ }
-    finally { setImporting(false); }
-  }
-
-  function downloadSample() {
-    const headers = ['first_name', 'last_name', 'email', 'role', 'qualification', 'subjects', 'phone', 'date_joined'];
-    const sample = [
-      'John,Doe,john@example.com,Teacher,Bachelor\'s,Mathematics; English,08012345678,2025-01-15',
-      'Jane,Smith,jane@example.com,Principal,Master\'s,Physics; Chemistry,08098765432,2024-09-01',
-    ];
-    downloadCsv('staff_sample.csv', headers, sample.map(r => r.split(',')));
-  }
-
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
@@ -197,12 +151,9 @@ export default function StaffPage() {
           <p className="text-xs text-muted mt-0.5">{staff.filter(s => (s.status || 'active') === 'active').length} active · {staff.filter(s => s.status === 'inactive').length} inactive</p>
         </div>
         <div className="flex gap-2">
-          <input ref={fileRef} type="file" accept=".csv" onChange={handleImport} className="hidden" />
-          <button onClick={downloadSample}
-            className="text-sm px-3 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Download size={16} aria-hidden="true" /> Sample CSV</button>
-          <button onClick={() => fileRef.current?.click()} disabled={importing}
-            className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 disabled:opacity-50 inline-flex items-center gap-1.5">
-            <Upload size={16} aria-hidden="true" /> {importing ? 'Importing…' : 'Import from spreadsheet'}
+          <button onClick={() => setShowImport(true)}
+            className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5">
+            <Upload size={16} aria-hidden="true" /> Import from spreadsheet
           </button>
           <button onClick={() => {
             const h = ['name', 'role', 'qualification', 'subjects', 'phone', 'email', 'status'];
@@ -315,47 +266,7 @@ export default function StaffPage() {
         </div>
       )}
 
-      {check && (
-        <ImportCheckDialog check={check} busy={importing} onConfirm={confirmImport} onClose={() => setCheck(null)} />
-      )}
-
-      {importResult && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-          <div className="bg-surface rounded w-[460px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="p-5">
-              <h3 className="text-base font-semibold text-ink mb-2">Import Complete</h3>
-              <p className="text-sm text-brand font-semibold mb-2">{importResult.created} staff created, each with a login</p>
-              {importResult.credentials && importResult.credentials.length > 0 && (
-                <div className="mb-4 border border-line rounded divide-y divide-line max-h-56 overflow-y-auto">
-                  <p className="px-3 py-2 text-xs text-muted bg-page flex items-center justify-between gap-2">
-                    <span>Passwords are shown once. Save them now.</span>
-                    <button type="button" className="font-semibold text-brand underline shrink-0"
-                      onClick={() => downloadCsv('staff-sign-in-details.csv', ['Name', 'Role', 'Email', 'Password'],
-                        importResult.credentials!.map(c => [c.name, c.role, c.email, c.password]))}>
-                      Download as a file
-                    </button>
-                  </p>
-                  {importResult.credentials.map((c, i) => (
-                    <div key={i} className="px-3 py-2 text-xs">
-                      <p className="font-semibold text-ink">{c.name} · {c.role}</p>
-                      <p className="text-muted">{c.email}</p>
-                      <p className="text-brand font-semibold">Password: {c.password}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {importResult.errors.length > 0 && (
-                <div className="max-h-48 overflow-y-auto border border-danger-soft rounded divide-y divide-danger-soft">
-                  {importResult.errors.map((err, i) => (
-                    <div key={i} className="p-2.5 text-xs text-danger">{err}</div>
-                  ))}
-                </div>
-              )}
-              <button onClick={() => setImportResult(null)} className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Done</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showImport && <ImportWizard kind="staff" onClose={() => setShowImport(false)} onDone={loadStaff} />}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">

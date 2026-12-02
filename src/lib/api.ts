@@ -268,8 +268,8 @@ export const auth = {
     setTokens(data.access, data.refresh, data.role);
     return data;
   },
-  async studentLogin(studentId: string, password: string) {
-    const data = await request<{ access: string; refresh: string; role?: string }>('POST', '/auth/student-login/', { student_id: studentId, password, device_id: getDeviceId() });
+  async studentLogin(studentId: string, password: string, school?: string) {
+    const data = await request<{ access: string; refresh: string; role?: string }>('POST', '/auth/student-login/', { student_id: studentId, password, device_id: getDeviceId(), ...(school ? { school } : {}) });
     setTokens(data.access, data.refresh, data.role);
     return data;
   },

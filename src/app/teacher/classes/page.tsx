@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api, request } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { Check, KeyRound, Plus, Printer, Upload, X } from 'lucide-react';
+import { ImportWizard } from '@/components/import-wizard';
+import { KeyRound, Plus, Printer, Upload, X } from 'lucide-react';
 import type { JSX } from 'react';
 
 interface ClassRow {
@@ -47,13 +48,6 @@ export default function TeacherStudentsPage(): JSX.Element {
     guardian_name: '', guardian_phone: '', guardian_email: '',
   });
   const [showImport, setShowImport] = useState(false);
-  const [importCsv, setImportCsv] = useState('');
-  const [importFileName, setImportFileName] = useState('');
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{
-    created: number; errors: string[];
-    students?: { name: string; admission_no: string; password?: string; parent_password?: string }[];
-  } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -182,25 +176,6 @@ export default function TeacherStudentsPage(): JSX.Element {
     await loadStudents(selected);
   }
 
-  async function runImport() {
-    if (!importCsv.trim() || !selected) return;
-    setImporting(true);
-    try {
-      const data = await request<{
-        created: number; errors: string[];
-        students?: { name: string; admission_no: string; password?: string; parent_password?: string }[];
-      }>('POST', '/students/import_csv/', { csv: importCsv, class_id: selected });
-      setImportResult(data);
-      const rows = (data.students ?? []).filter(s => s.password) as Issued[];
-      if (rows.length > 0) setIssued(rows);
-      await loadStudents(selected);
-    } catch {
-      // The reason is already shown.
-    } finally {
-      setImporting(false);
-    }
-  }
-
   function printSlips(rows: Issued[], title: string) {
     if (rows.length === 0) { toast.error('Create the logins first.'); return; }
     const win = window.open('', '_blank', 'width=720,height=900');
@@ -286,7 +261,7 @@ ${sheets}`);
           </Button>
           <Button
             variant="secondary"
-            onClick={() => { setImportCsv(''); setImportFileName(''); setImportResult(null); setShowImport(true); }}
+            onClick={() => setShowImport(true)}
             disabled={!selected}
           >
             <Upload size={15} /> Import from spreadsheet
@@ -461,75 +436,7 @@ ${sheets}`);
         </div>
       )}
 
-      {showImport && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface rounded w-[560px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Import students into {currentClass?.name}</h2>
-              <button onClick={() => setShowImport(false)} className="text-muted hover:text-ink" aria-label="Close"><X size={16} /></button>
-            </div>
-            <div className="p-5 space-y-3.5">
-              {importResult ? (
-                <div>
-                  <p className="text-sm font-semibold text-brand inline-flex items-center gap-1">
-                    <Check size={16} /> {importResult.created} student{importResult.created === 1 ? '' : 's'} imported, each with a login.
-                  </p>
-                  {importResult.students && importResult.students.length > 0 && (
-                    <div className="mt-3 border border-line rounded divide-y divide-line max-h-[220px] overflow-y-auto">
-                      <p className="px-3 py-2 text-xs text-muted bg-page">Passwords are shown once. Copy or print them now.</p>
-                      {importResult.students.map((s, i) => (
-                        <div key={i} className="px-3 py-2 text-xs">
-                          <p className="font-semibold text-ink">{s.name} · {s.admission_no}</p>
-                          {s.password && <p className="text-brand font-semibold">Student password: {s.password}</p>}
-                          {s.parent_password && <p className="text-ink font-semibold">Parent password: {s.parent_password}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {importResult.errors.length > 0 && (
-                    <div className="mt-2 bg-danger-soft rounded p-3 max-h-[200px] overflow-y-auto">
-                      {importResult.errors.map((e, i) => <p key={i} className="text-xs text-danger">{e}</p>)}
-                    </div>
-                  )}
-                  <button
-                    onClick={() => { setShowImport(false); setImportResult(null); setImportCsv(''); setImportFileName(''); }}
-                    className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:opacity-90"
-                  >
-                    Done
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label htmlFor="teacher-import-file" className="block text-xs font-semibold text-muted mb-1">CSV file</label>
-                    <input id="teacher-import-file" type="file" accept=".csv,text/csv"
-                      onChange={async e => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        setImportFileName(f.name);
-                        setImportCsv(await f.text());
-                      }}
-                      className="block w-full text-sm text-ink file:mr-3 file:px-3 file:py-2 file:rounded file:border file:border-line file:bg-surface-2 file:text-sm file:cursor-pointer" />
-                    {importFileName && <p className="text-xs text-muted mt-1">{importFileName}: {Math.max(importCsv.trim().split('\n').length - 1, 0)} rows</p>}
-                    <p className="text-xs text-muted mt-2">
-                      Columns: <strong>full_name</strong> (or first_name and last_name), gender, guardian_name,
-                      guardian_phone, guardian_email. Every student joins <strong>{currentClass?.name}</strong> with a
-                      login made for them.
-                    </p>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button onClick={() => setShowImport(false)} className="text-sm px-4 py-2 rounded border border-line bg-surface hover:bg-surface-2">Cancel</button>
-                    <button onClick={runImport} disabled={!importCsv.trim() || importing}
-                      className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
-                      {importing ? 'Importing…' : 'Import students'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {showImport && <ImportWizard kind="students" defaultClassId={selected} onClose={() => setShowImport(false)} onDone={() => loadStudents(selected)} />}
     </div>
   );
 }
