@@ -48,7 +48,7 @@ export function NewsFeed({ onChange }: { onChange?: (unread: number) => void }) 
     <div>
       <div className="flex items-center justify-between mb-3">
         <p className="text-[13px] text-muted">{news.unread > 0 ? `${news.unread} unread` : 'You have read everything.'}</p>
-        {news.unread > 0 && <Button variant="secondary" className="h-9 px-3" onClick={readAll}>Mark all as read</Button>}
+        {news.unread > 0 && <Button variant="secondary" className="h-10 px-3" onClick={readAll}>Mark all as read</Button>}
       </div>
       <ul className="divide-y divide-line border-y border-line">
         {news.items.map(item => (

@@ -20,7 +20,7 @@ export function ReportCardView({ data }: { data: PortalReportCards }) {
           <section key={card.id} aria-label={`${card.term} ${card.academic_year}`}>
             <div className="flex items-end justify-between gap-3 flex-wrap mb-2">
               <h2 className="text-base font-semibold text-ink">{card.term}, {card.academic_year}</h2>
-              <Button variant="secondary" className="h-9 px-3" onClick={() => generateReportCardPDF(data.student, data.school, card)}>
+              <Button variant="secondary" className="h-10 px-3" onClick={() => generateReportCardPDF(data.student, data.school, card)}>
                 Download PDF
               </Button>
             </div>

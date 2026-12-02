@@ -483,7 +483,21 @@ export const portalAddress = (schoolId?: string) =>
     url: string; wildcard_record: string; ready: boolean;
   }>('GET', `/schools/portal-address/${schoolId ? `?school=${schoolId}` : ''}`);
 
+export interface HomeData {
+  role: string; term: string; academic_year: string;
+  waiting?: { class_id: string | null; class_name: string; subject_id: string; subject_name: string; students: number; sent: string | null }[];
+  cards_to_release?: number;
+  attention?: { students_without_class: number; classes_without_form_teacher: number };
+  classes?: { id: string; name: string; attendance_taken: boolean; marks_not_sent: number }[];
+  sent_back?: { subject: string; class_name: string | null; note: string }[];
+  tests_published?: number;
+  fees?: { students_owing: number; outstanding: number; received_today: number };
+  exams_due?: { id: string; title: string; subject: string | null; open: boolean; ends: string | null }[];
+}
+
 export const api = {
+  /** What this person needs to see first, worked out from the school's real records. */
+  home: { get: () => request<HomeData>('GET', '/home/') },
   schools: createApi('/schools/'),
   gradingConfig: {
     get: (schoolId: number | string) => request<Record<string, unknown>>('GET', `/schools/${schoolId}/grading/`),

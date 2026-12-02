@@ -27,7 +27,8 @@ vi.mock('@/lib/receipt', async () => {
 
 import { ApiError } from '@/lib/api';
 import GuardianResultsPage from '@/app/guardian/results/page';
-import GuardianPaymentsPage, { paidSoFar } from '@/app/guardian/payments/page';
+import GuardianPaymentsPage from '@/app/guardian/payments/page';
+import { paidSoFar } from '@/lib/paid-so-far';
 import { ReportCardView } from '@/components/report-card-view';
 import { gradeKeyText } from '@/lib/report-card-pdf';
 

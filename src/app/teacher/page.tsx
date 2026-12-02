@@ -5,6 +5,7 @@ import { api, auth } from '@/lib/api';
 import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
+import { MyDay, useHome } from '@/components/home-panels';
 
 const WORK = [
   { label: 'Mark attendance', text: 'Record who is in class today.', href: '/teacher/attendance' },
@@ -19,6 +20,7 @@ export default function TeacherDashboard() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const home = useHome();
 
   useEffect(() => {
     auth.me().then(user => {
@@ -65,6 +67,8 @@ export default function TeacherDashboard() {
         <h1 className="text-[22px] font-semibold text-ink leading-tight">Overview</h1>
         <p className="text-[13px] text-muted mt-1">Your classes, students and exams.</p>
       </header>
+
+      <div className="mb-6"><MyDay home={home} /></div>
 
       {failed && <LoadError what="your classes and students" onRetry={() => setAttempt(a => a + 1)} />}
       {!failed && <SummaryStrip className="mb-6">

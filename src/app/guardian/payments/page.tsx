@@ -7,20 +7,10 @@ import { ApiError, portal, type PortalInvoice, type PortalPayment, type PortalPa
 import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
 import { generateReceiptPDF, receiptNumber } from '@/lib/receipt';
+import { paidSoFar } from '@/lib/paid-so-far';
 
 const naira = (n: number) => `₦${n.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
-
-/** Money paid on the bill up to and including this payment, so an old receipt shows what was true then. */
-export function paidSoFar(invoice: PortalInvoice, upTo: PortalPayment): number {
-  const sorted = [...invoice.payments].sort((a, b) => a.date.localeCompare(b.date));
-  let total = 0;
-  for (const p of sorted) {
-    total += p.kind === 'payment' ? p.amount : -p.amount;
-    if (p.id === upTo.id) break;
-  }
-  return total;
-}
 
 function Payments() {
   const router = useRouter();
@@ -82,7 +72,7 @@ function Payments() {
                             {p.reversed && <span className="text-muted"> (corrected)</span>}
                           </span>
                           {p.kind === 'payment' && !p.reversed && (
-                            <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={() => receipt(inv, p)}>Receipt</Button>
+                            <Button variant="secondary" className="h-10 px-3 text-sm" onClick={() => receipt(inv, p)}>Receipt</Button>
                           )}
                         </li>
                       ))}
