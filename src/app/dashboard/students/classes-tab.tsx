@@ -7,6 +7,7 @@ import { downloadCsv } from '@/lib/csv';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { LoadError } from '@/components/load-error';
 import { useLevels } from '@/lib/use-levels';
+import { ClassBuilder } from '@/components/class-builder';
 import { useSchoolTerm } from '@/lib/use-school-term';
 import { UserPlus, KeyRound, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
 
@@ -21,6 +22,7 @@ export default function ClassesTab() {
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '' });
   const [arms, setArms] = useState<string[]>(['A']);
@@ -128,7 +130,10 @@ export default function ClassesTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <p className="text-xs text-muted">{classes.length} classes configured</p>
-        <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">+ Add Classes</button>
+        <div className="flex gap-2">
+          <button onClick={() => setShowBuilder(true)} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">Build classes</button>
+          <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2">+ Add Classes</button>
+        </div>
       </div>
 
       <div className="bg-surface border border-line rounded overflow-x-auto">
@@ -196,6 +201,8 @@ export default function ClassesTab() {
       </div>
 
       <ConfirmDialog open={!!confirm} title="Delete Class" message={`Delete ${confirm?.name}? This cannot be undone.`} onConfirm={() => confirm && handleDelete(confirm.id)} onCancel={() => setConfirm(null)} />
+
+      {showBuilder && <ClassBuilder existing={classes} onClose={() => setShowBuilder(false)} onDone={loadClasses} />}
 
       {accountsResult && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">

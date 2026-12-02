@@ -11,9 +11,9 @@ describe('the setup order', () => {
     for (const step of SETUP_GUIDE) for (const n of step.needs) expect(n).toBeLessThan(step.id);
   });
 
-  it('names no screen that does not exist yet', () => {
-    const words = SETUP_GUIDE.map(s => `${s.title} ${s.where}`.toLowerCase()).join(' ');
-    expect(words).not.toMatch(/section|nursery|who teaches what/);
+  it('points every step at a screen of the school admin dashboard', () => {
+    for (const step of SETUP_GUIDE) expect(step.href).toMatch(/^\/dashboard\//);
+    expect(SETUP_GUIDE.map(s => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('before payment opens only what the server lets through', () => {
@@ -26,11 +26,14 @@ describe('the setup order', () => {
   it('after payment marks the first open step, then the rest wait for what they need', () => {
     const states = stepStates(false);
     expect(states[1].state).toBe('do-first');
-    expect(states[2]).toEqual({ state: 'waiting', waitingFor: [1] });
+    expect(states[2].state).toBe('next');                          // levels need nothing
+    expect(states[3]).toEqual({ state: 'waiting', waitingFor: [2] });
     const afterOne = stepStates(false, new Set([1]));
     expect(afterOne[1].state).toBe('done');
     expect(afterOne[2].state).toBe('do-first');
-    expect(afterOne[4].state).toBe('next');         // grading needs nothing
+    expect(afterOne[6].state).toBe('next');         // staff need nothing
+    const afterLevels = stepStates(false, new Set([1, 2]));
+    expect(afterLevels[3].state).toBe('do-first');
   });
 });
 
@@ -45,7 +48,7 @@ describe('the guide window', () => {
     expect(close).toHaveBeenCalled();
     unmount();
     render(<SetupGuide unpaid canPay onPay={() => {}} onClose={close} />);
-    expect(screen.getByText('Set the school year and term')).toBeInTheDocument();
+    expect(screen.getByText('Confirm the school year and term')).toBeInTheDocument();
   });
 
   it('gives one pay button, or says why paying is not open', () => {
@@ -63,5 +66,24 @@ describe('the guide window', () => {
     render(<SetupGuide unpaid={false} onClose={() => {}} />);
     expect(screen.queryByText(/Pay to open/)).not.toBeInTheDocument();
     expect(screen.queryByText('Opens after payment')).not.toBeInTheDocument();
+  });
+});
+
+describe('the guide with the school\'s real progress', () => {
+  const status = Object.fromEntries(SETUP_GUIDE.map(s => [s.id, { done: s.id <= 2, detail: s.id === 3 ? '2 classes' : '' }]));
+
+  it('says how many steps are done, shows the count behind a step and links to it', () => {
+    render(<SetupGuide unpaid={false} status={status} onClose={() => {}} />);
+    expect(screen.getByRole('status')).toHaveTextContent('2 of 10 steps are done');
+    expect(screen.getByText('Now: 2 classes')).toBeInTheDocument();
+    const links = screen.getAllByRole('link');
+    expect(links.some(l => l.getAttribute('href') === '/dashboard/students?tab=classes')).toBe(true);
+    expect(screen.getAllByText('Done').length).toBe(2);
+  });
+
+  it('before payment offers a link only into a step the server lets through', () => {
+    render(<SetupGuide unpaid status={status} onClose={() => {}} />);
+    const links = screen.queryAllByRole('link');
+    expect(links.map(l => l.getAttribute('href'))).toEqual(['/dashboard/settings']);
   });
 });

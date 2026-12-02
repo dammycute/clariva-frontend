@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, auth, request } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { markHandedOut, printSlips, slipsCsv } from '@/lib/slips';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { LoadError } from '@/components/load-error';
@@ -103,30 +104,6 @@ function Instructions({ kind, fields, limits }: { kind: Kind; fields: FieldInfo[
   );
 }
 
-function buildCsv(kind: Kind, schoolCode: string, made: Made[]) {
-  if (kind === 'staff') {
-    return { headers: ['Name', 'Email', 'Job', 'Password'], rows: made.map(m => [m.name, m.email, m.role ?? '', m.password]) };
-  }
-  return {
-    headers: ['Name', 'Class', 'School code', 'Admission number', 'Student password', 'Parent password', 'Parent shares login with'],
-    rows: made.map(m => [m.name, m.class ?? '', schoolCode, m.admission_no ?? '', m.password, m.parent_password ?? '', m.shares_parent_with ?? '']),
-  };
-}
-
-function printSlips(kind: Kind, schoolCode: string, made: Made[]) {
-  const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
-  const cards = made.map(m => kind === 'staff'
-    ? `<div class="c"><b>${esc(m.name)}</b><br>Email: ${esc(m.email)}<br>Password: <b>${esc(m.password)}</b><br><small>You will choose a new password when you first sign in.</small></div>`
-    : `<div class="c"><b>${esc(m.name)}</b> ${m.class ? `(${esc(m.class)})` : ''}<br>School code: <b>${esc(schoolCode)}</b><br>Admission number: <b>${esc(m.admission_no ?? '')}</b><br>Student password: <b>${esc(m.password)}</b><br>${m.parent_password ? `Parent password: <b>${esc(m.parent_password)}</b>` : m.shares_parent_with ? `Parent: sign in with the same parent password as ${esc(m.shares_parent_with)}` : ''}</div>`).join('');
-  const w = window.open('', '_blank');
-  if (!w) return false;
-  w.document.write(`<!doctype html><title>Sign-in details</title><style>body{font:14px sans-serif}.c{border:1px dashed #888;padding:10px;margin:8px;width:300px;display:inline-block;vertical-align:top;break-inside:avoid}</style>${cards}`);
-  w.document.close();
-  w.focus();
-  w.print();
-  return true;
-}
-
 export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: Kind; defaultClassId?: string; onClose: () => void; onDone?: () => void }) {
   const [step, setStep] = useState<Step>('start');
   const [fields, setFields] = useState<FieldInfo[]>([]);
@@ -146,6 +123,7 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
   const [made, setMade] = useState<Made[]>([]);
   const [failedRows, setFailedRows] = useState<{ row: number; error: string }[]>([]);
   const [schoolCode, setSchoolCode] = useState('');
+  const [schoolId, setSchoolId] = useState<string | number | null>(null);
   const [handedOut, setHandedOut] = useState(false);
   const [undone, setUndone] = useState<string>('');
   const [fixes, setFixes] = useState<Record<string, Record<string, string>>>({});
@@ -164,6 +142,7 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
       setSaved(list.filter(s => s.kind === kind && (s.status === 'planned' || s.status === 'running' || s.status === 'uploaded')));
       if (kind === 'students') setClasses(((await api.classes.list()) as { id: string; name: string }[]).map(c => ({ id: c.id, name: c.name })));
       if (me?.school_id) {
+        setSchoolId(me.school_id);
         try { setSchoolCode(((await api.schools.get(me.school_id)) as { subdomain?: string }).subdomain ?? ''); } catch { /* the slips just lack the code */ }
       }
     } catch { setLoadFailed(true); }
@@ -574,8 +553,8 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
               <h3 className="text-sm font-semibold">Sign-in details</h3>
               <p className="text-xs text-muted">Passwords are shown only now and are not kept. Download or print them before you close.{kind === 'students' && schoolCode ? ` The school code is ${schoolCode}.` : ''}</p>
               <div className="flex flex-wrap gap-2">
-                <Button className="h-9" onClick={() => { const c = buildCsv(kind, schoolCode, made); downloadCsv(`${kind}-sign-in-details.csv`, c.headers, c.rows); setHandedOut(true); }}>Download as a file</Button>
-                <Button variant="secondary" className="h-9" onClick={() => { if (printSlips(kind, schoolCode, made)) setHandedOut(true); else setError('Your browser blocked the print window. Allow pop-ups, or download the file.'); }}>Print slips</Button>
+                <Button className="h-9" onClick={() => { const c = slipsCsv(kind, schoolCode, made); downloadCsv(`${kind}-sign-in-details.csv`, c.headers, c.rows); setHandedOut(true); void markHandedOut(schoolId); }}>Download as a file</Button>
+                <Button variant="secondary" className="h-9" onClick={() => { if (printSlips(kind, schoolCode, made)) { setHandedOut(true); void markHandedOut(schoolId); } else setError('Your browser blocked the print window. Allow pop-ups, or download the file.'); }}>Print slips</Button>
               </div>
             </section>
           )}
