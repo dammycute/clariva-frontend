@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
-import { api, request } from '@/lib/api';
+import { api } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { ImportWizard } from '@/components/import-wizard';
 import { PromoteDialog } from './promote-dialog';
 import Link from 'next/link';
-import { Search, Download, Upload, ChevronUp, Eye, Pencil, X, Check } from 'lucide-react';
+import { Search, Download, Upload, ChevronUp, Eye, Pencil, X } from 'lucide-react';
 
 interface Student { id: string; admission_no: string; first_name: string; last_name: string; gender: string | null; class_group: string | null; guardian_name: string | null; guardian_phone: string | null; student_status: string; class_name?: string; }
 interface Class { id: string; name: string; }
@@ -23,6 +24,9 @@ function getInitials(name: string) { return name.split(' ').map(w => w[0]).join(
 function getColorFromName(name: string) { const i = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0); return COLORS[i % COLORS.length]; }
 function fullName(s: { first_name: string; last_name: string }) { return `${s.first_name} ${s.last_name}`.trim(); }
 
+/** The edit form fills these from the student's record. */
+const LOADED_ON_EDIT = ['gender', 'class_group', 'guardian_name', 'guardian_phone'];
+
 export default function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -37,11 +41,6 @@ export default function StudentsTab() {
   const [saving, setSaving] = useState(false);
   const [showPromote, setShowPromote] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const [importClass, setImportClass] = useState('');
-  const [importCsv, setImportCsv] = useState('');
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ created: number; errors: string[]; students?: { name: string; admission_no: string; email?: string; password?: string; parent_password?: string }[] } | null>(null);
-  const [importFileName, setImportFileName] = useState('');
   const [form, setForm] = useState({
     first_name: '', last_name: '', gender: '', date_of_birth: '', state_of_origin: '', lga_of_origin: '',
     class_group: '', guardian_name: '', guardian_phone: '', guardian_email: '',
@@ -95,6 +94,9 @@ export default function StudentsTab() {
     const payload: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(form)) {
       if (v !== '') payload[k] = v;
+      // A box the person emptied is sent as empty. Only boxes this screen loaded count: the
+      // others start blank here, so sending them would erase what the server holds.
+      else if (editingId && LOADED_ON_EDIT.includes(k)) payload[k] = k === 'class_group' ? null : '';
     }
     try {
       if (editingId) {
@@ -131,7 +133,7 @@ export default function StudentsTab() {
             const r = filtered.map(s => [fullName(s), s.admission_no, s.gender || '', s.class_name || '', s.guardian_name || '', s.guardian_phone || '', s.student_status]);
             downloadCsv('students.csv', h, r);
           }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Download size={16} aria-hidden="true" /> Export CSV</button>
-          <button onClick={() => { setImportCsv(''); setImportResult(null); setShowImport(true); }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Upload size={16} aria-hidden="true" /> Import CSV</button>
+          <button onClick={() => setShowImport(true)} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Upload size={16} aria-hidden="true" /> Import from spreadsheet</button>
           <button onClick={() => setShowPromote(true)} className="text-sm px-3.5 py-2 rounded border border-brand text-ink hover:bg-surface-2 inline-flex items-center gap-1.5"><ChevronUp size={16} aria-hidden="true" /> Promote</button>
           <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">+ Add Student</button>
         </div>
@@ -197,89 +199,14 @@ export default function StudentsTab() {
         )}
       </div>
 
-      {showImport && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowImport(false)}>
-          <div className="bg-surface rounded w-[560px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Import students from a CSV file</h2>
-              <button onClick={() => setShowImport(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="p-5 space-y-3.5">
-              {importResult ? (
-                <div>
-                  <p className="text-sm font-semibold text-brand inline-flex items-center gap-1"><Check size={16} aria-hidden="true" /> {importResult.created} students imported, each with a login account.</p>
-                  {importResult.students && importResult.students.length > 0 && (
-                    <div className="mt-3 border border-line rounded divide-y divide-line max-h-[220px] overflow-y-auto">
-                      <p className="px-3 py-2 text-xs text-muted bg-page">Passwords are shown once. Copy them now.</p>
-                      {importResult.students.map((s, i) => (
-                        <div key={i} className="px-3 py-2 text-xs">
-                          <p className="font-semibold text-ink">{s.name} · {s.admission_no}</p>
-                          {s.password && <p className="text-brand font-semibold">Student password: {s.password}</p>}
-                          {s.parent_password && <p className="text-ink font-semibold">Parent password: {s.parent_password}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {importResult.errors.length > 0 && (
-                    <div className="mt-2 bg-danger-soft rounded p-3 max-h-[200px] overflow-y-auto">
-                      {importResult.errors.map((e, i) => <p key={i} className="text-xs text-danger">{e}</p>)}
-                    </div>
-                  )}
-                  <button onClick={() => { setShowImport(false); setImportResult(null); setImportCsv(''); setImportFileName(''); }} className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:opacity-90">Done</button>
-                </div>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-muted mb-1">Assign to class (optional)</label>
-                    <select value={importClass} onChange={e => setImportClass(e.target.value)}
-                      className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                      <option value="">No class</option>
-                      {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="import-file" className="block text-xs font-semibold text-muted mb-1">CSV file</label>
-                    <input id="import-file" type="file" accept=".csv,text/csv"
-                      onChange={async e => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        setImportFileName(f.name);
-                        setImportCsv(await f.text());
-                      }}
-                      className="block w-full text-sm text-ink file:mr-3 file:px-3 file:py-2 file:rounded file:border file:border-line file:bg-surface-2 file:text-sm file:cursor-pointer" />
-                    {importFileName && <p className="text-xs text-muted mt-1">{importFileName}: {Math.max(importCsv.trim().split('\n').length - 1, 0)} rows</p>}
-                    <p className="text-xs text-muted mt-2">Columns: <strong>full_name</strong> (or first_name and last_name), gender, guardian_name, guardian_phone, guardian_email, and <strong>class</strong> (a class name such as JSS1A). Admission numbers and login passwords are made for you, so every student can sign in straight away.</p>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button onClick={() => setShowImport(false)} className="text-sm px-4 py-2 rounded border border-line bg-surface hover:bg-surface-2">Cancel</button>
-                    <button onClick={async () => {
-                      if (!importCsv.trim()) return;
-                      setImporting(true);
-                      try {
-                        const data = await request<{ created: number; errors: string[]; students?: { name: string; admission_no: string; email?: string; password?: string; parent_password?: string }[] }>(
-                          'POST', '/students/import_csv/', { csv: importCsv, class_id: importClass || null });
-                        setImportResult(data);
-                        loadData();
-                      } catch { /* the reason is already shown */ }
-                      finally { setImporting(false); }
-                    }} disabled={!importCsv.trim() || importing}
-                      className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
-                      {importing ? 'Importing…' : 'Import Students'}
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {showImport && <ImportWizard kind="students" onClose={() => setShowImport(false)} onDone={loadData} />}
 
       {showPromote && (
         <PromoteDialog classes={classes} roster={students} onClose={() => setShowPromote(false)} onChanged={loadData} />
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[520px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit Student' : 'Add New Student'}</h2>

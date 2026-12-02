@@ -9,12 +9,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
  * open, and gives focus back to whatever opened it.
  */
 export function Modal({
-  title, onClose, children, width = 560,
+  title, onClose, children, width = 560, dismissible = true,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   width?: number;
+  /** False for a box that holds something shown once (a password): no Escape, no outside click. */
+  dismissible?: boolean;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -26,7 +28,7 @@ export function Modal({
     (first || panel)?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); if (dismissible) onClose(); return; }
       if (e.key !== 'Tab' || !panel) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
       if (items.length === 0) return;
@@ -42,7 +44,7 @@ export function Modal({
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onMouseDown={dismissible ? onClose : undefined}>
       <div
         ref={panelRef}
         role="dialog"
@@ -55,7 +57,7 @@ export function Modal({
       >
         <div className="flex items-center justify-between px-5 pt-5">
           <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="text-muted hover:text-ink text-sm px-2 py-1 cursor-pointer">Close</button>
+          {dismissible && <button onClick={onClose} aria-label="Close" className="text-muted hover:text-ink text-sm px-2 py-1 cursor-pointer">Close</button>}
         </div>
         {children}
       </div>

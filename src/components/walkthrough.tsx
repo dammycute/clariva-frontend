@@ -25,7 +25,6 @@ const SCHOOL_ADMIN: Step[] = [
   nav('/dashboard/students?tab=classes', 'Classes', 'Create your classes', 'Do this before you add students.'),
   nav('/dashboard/students', 'Students', 'Add your students', 'Add them one at a time or import a file. Keep the sign-in details the import gives you.'),
   nav('/dashboard/fees', 'Fees', 'Follow the fees', 'Your bursar sets up fees. Here you see what is charged, paid and still owed.'),
-  nav('/dashboard/comms', 'Communications', 'Send announcements', 'Share news with your school from here.'),
 ];
 
 export const GUIDES: Record<string, Step[]> = {
@@ -33,14 +32,13 @@ export const GUIDES: Record<string, Step[]> = {
   admin_officer: SCHOOL_ADMIN,
   principal: [
     nav('/principal/classes', 'Classes', 'See your classes', 'Check how the school is set up.'),
-    nav('/principal/grades', 'Grades', 'Follow results', 'See academic work here. Report cards and CBT exams are in the same menu group.'),
-    nav('/principal/comms', 'Communications', 'Keep people informed', 'Send announcements from here.'),
+    nav('/principal/grades', 'Grades', 'Follow results', 'See academic work here. Report cards and tests are in the same menu group.'),
   ],
   teacher: [
     nav('/teacher/classes', 'My students', 'Check your students', 'If a class is missing, ask your school administrator.'),
     nav('/teacher/attendance', 'Attendance', 'Take attendance', 'Mark who is present each day.'),
     nav('/teacher/grades', 'Grades', 'Enter grades', 'Record test and exam scores here.'),
-    nav('/teacher/cbt', 'CBT exams', 'Set a computer test', 'Create a test and add its questions.'),
+    nav('/teacher/cbt', 'Tests & assignments', 'Set a test or assignment', 'Choose Test 1, Test 2 or Assignment, pick the classes, then add its questions.'),
   ],
   bursary: [
     nav('/bursary', 'Dashboard', 'See the money position', 'This page summarises school fees.'),
@@ -48,7 +46,7 @@ export const GUIDES: Record<string, Step[]> = {
     nav('/bursary/invoices', 'Invoices', 'Work with invoices', 'See what each student has been charged and what is still owed.'),
   ],
   student: [
-    nav('/student/exams', 'CBT exams', 'Find your tests', 'Before exam day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
+    nav('/student/exams', 'Tests & assignments', 'Find your tests', 'Before exam day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
     nav('/student/grades', 'My grades', 'See your grades', 'Your results are here.'),
     nav('/student/timetable', 'Timetable', 'Check your timetable', 'See when your lessons are.'),
   ],

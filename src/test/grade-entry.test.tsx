@@ -16,6 +16,8 @@ const request = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   api: {
+    schools: { get: () => Promise.resolve({ current_term: '1st Term', current_academic_year: '2025/2026' }) },
+    levels: { list: () => Promise.resolve(['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'].map((name, i) => ({ id: name, name, order: i, is_active: true, in_use: false, section: i < 3 ? 'junior_secondary' : 'senior_secondary', next_level: null, next_level_name: null }))) },
     subjects: { list: () => Promise.resolve([{ id: 's1', name: 'Maths', year_group: 'JSS1' }]) },
     classes: {
       list: () => Promise.resolve([
@@ -34,6 +36,13 @@ vi.mock('@/lib/api', () => ({
       update: (...args: unknown[]) => gradesUpdate(...args),
     },
     gradingConfig: {
+      forYearGroup: () => Promise.resolve({
+        components: [
+          { key: 'ca1', label: 'CA 1', max: 10, enabled: true },
+          { key: 'exam', label: 'Exam', max: 70, enabled: true },
+        ],
+        grade_boundaries: [{ name: 'A1', min_pct: 75 }, { name: 'F9', min_pct: 0 }],
+      }),
       get: () => Promise.resolve({
         components: [
           { key: 'ca1', label: 'CA 1', max: 10, enabled: true },

@@ -3,25 +3,34 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { api, request } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
 import ConfirmDialog from '@/components/confirm-dialog';
-import { UserPlus, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
+import { LoadError } from '@/components/load-error';
+import { useLevels } from '@/lib/use-levels';
+import { ClassBuilder } from '@/components/class-builder';
+import { useSchoolTerm } from '@/lib/use-school-term';
+import { UserPlus, KeyRound, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
 
 interface Class { id: string; name: string; year_group: string | null; arm: string | null; form_teacher: string | null; form_teacher_name: string | null; academic_year: string | null; }
 interface StaffMember { id: string; user_id: string; full_name: string; role: string; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const ARMS = ['A', 'B', 'C', 'D'];
 
 export default function ClassesTab() {
+  const levels = useLevels();
+  const schoolTerm = useSchoolTerm();
   const [classes, setClasses] = useState<Class[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '2025/2026' });
+  const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '' });
   const [arms, setArms] = useState<string[]>(['A']);
   const [submitError, setSubmitError] = useState('');
   const [confirm, setConfirm] = useState<{ id: string; name: string } | null>(null);
   const [creatingAccounts, setCreatingAccounts] = useState<string | null>(null);
+  const [schoolCode, setSchoolCode] = useState('');
+  const [renewing, setRenewing] = useState<string | null>(null);
   const [accountsResult, setAccountsResult] = useState<{ name: string; admission_no: string; email: string; password: string; parent_password: string }[] | null>(null);
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
 
@@ -44,14 +53,14 @@ export default function ClassesTab() {
   function openAdd() {
     setEditingId(null);
     setSubmitError('');
-    setForm({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '2025/2026' });
+    setForm({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: schoolTerm.academicYear });
     setArms(['A']);
     setShowModal(true);
   }
   function openEdit(c: Class) {
     setEditingId(c.id);
     setSubmitError('');
-    setForm({ name: c.name, year_group: c.year_group || '', arm: c.arm || '', form_teacher: c.form_teacher || '', academic_year: c.academic_year || '2025/2026' });
+    setForm({ name: c.name, year_group: c.year_group || '', arm: c.arm || '', form_teacher: c.form_teacher || '', academic_year: c.academic_year || schoolTerm.academicYear });
     setArms(c.arm ? [c.arm] : []);
     setShowModal(true);
   }
@@ -121,7 +130,10 @@ export default function ClassesTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <p className="text-xs text-muted">{classes.length} classes configured</p>
-        <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">+ Add Classes</button>
+        <div className="flex gap-2">
+          <button onClick={() => setShowBuilder(true)} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">Build classes</button>
+          <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2">+ Add Classes</button>
+        </div>
       </div>
 
       <div className="bg-surface border border-line rounded overflow-x-auto">
@@ -164,6 +176,19 @@ export default function ClassesTab() {
                         className="text-xs px-2 py-1 rounded bg-brand text-brand-ink hover:bg-brand disabled:opacity-50 inline-flex items-center gap-1">
                         {creatingAccounts === c.id ? '…' : <><UserPlus size={16} aria-hidden="true" /> Accounts</>}
                       </button>
+                      <button disabled={renewing === c.id} aria-label={`New passwords for ${c.name}`} title="Make new passwords for everyone in this class"
+                        onClick={async () => {
+                          if (!window.confirm(`Make new passwords for every student in ${c.name}, and their parents? The old passwords stop working at once, and everyone is signed out.`)) return;
+                          setRenewing(c.id);
+                          try {
+                            const data = await request<{ school_code: string; logins: { name: string; admission_no: string; email: string; password: string; parent_password: string }[] }>(
+                              'POST', '/students/regenerate_logins/', { class_id: c.id, include_parents: true });
+                            if (data.logins.length === 0) toast('There are no students with an admission number in this class.');
+                            else { setSchoolCode(data.school_code); setAccountsResult(data.logins); }
+                          } catch { /* the reason is already shown */ }
+                          finally { setRenewing(null); }
+                        }}
+                        className="text-xs px-2 py-1 rounded border border-line bg-surface hover:bg-surface-2 disabled:opacity-50 inline-flex items-center gap-1"><KeyRound size={16} aria-hidden="true" /> New passwords</button>
                       <button onClick={() => openEdit(c)} aria-label="Edit" className="text-xs px-2 py-1 rounded border border-line bg-surface hover:bg-surface-2"><Pencil size={16} aria-hidden="true" /></button>
                       <button onClick={() => setConfirm({ id: c.id, name: c.name })} aria-label="Delete" className="text-xs px-2 py-1 rounded border border-danger-soft bg-surface text-danger hover:bg-danger-soft"><Trash2 size={16} aria-hidden="true" /></button>
                     </div>
@@ -177,15 +202,23 @@ export default function ClassesTab() {
 
       <ConfirmDialog open={!!confirm} title="Delete Class" message={`Delete ${confirm?.name}? This cannot be undone.`} onConfirm={() => confirm && handleDelete(confirm.id)} onCancel={() => setConfirm(null)} />
 
+      {showBuilder && <ClassBuilder existing={classes} onClose={() => setShowBuilder(false)} onDone={loadClasses} />}
+
       {accountsResult && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setAccountsResult(null)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[500px] max-w-[95vw] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Accounts created</h2>
+              <h2 className="text-base font-semibold text-ink">Sign-in details</h2>
               <button onClick={() => setAccountsResult(null)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
             </div>
             <div className="p-5">
               <p className="text-xs text-muted mb-4">Students sign in on the Student tab, and parents on the Parent tab, each with the admission number and their own password. Give the parent password to the parent only. Passwords are shown only once, so copy them now.</p>
+              {schoolCode && <p className="text-xs text-ink mb-2">School code to sign in with: <strong>{schoolCode}</strong> (needed when two schools use the same admission number).</p>}
+              <button type="button" className="text-xs font-semibold text-brand underline mb-2"
+                onClick={() => downloadCsv('student-sign-in-details.csv', ['Name', 'School code', 'Admission number', 'Student password', 'Parent password'],
+                  accountsResult.map(a => [a.name, schoolCode, a.admission_no, a.password || '', a.parent_password || '']))}>
+                Download as a file
+              </button>
               <div className="divide-y divide-line max-h-[400px] overflow-y-auto border border-line rounded">
                 {accountsResult.map((a, i) => (
                   <div key={i} className="p-3 text-xs">
@@ -196,27 +229,28 @@ export default function ClassesTab() {
                   </div>
                 ))}
               </div>
-              <button onClick={() => setAccountsResult(null)} className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Done</button>
+              <button onClick={() => { setAccountsResult(null); setSchoolCode(''); }} className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Done</button>
             </div>
           </div>
         </div>
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowModal(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[460px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editingId ? 'Edit Class' : 'Add classes'}</h2>
               <button onClick={() => setShowModal(false)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
+              {levels.failed && <LoadError what="your levels" onRetry={levels.retry} />}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted mb-1">Year group</label>
                   <select value={form.year_group} onChange={e => updateField('year_group', e.target.value)} required
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
                     <option value="">Select</option>
-                    {YEAR_GROUPS.map(y => <option key={y} value={y}>{y}</option>)}
+                    {levels.namesWith(form.year_group).map(y => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </div>
                 {editingId && (

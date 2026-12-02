@@ -1,8 +1,8 @@
 'use client';
 
+import { useLevels, levelCategories } from '@/lib/use-levels';
 import { Fragment, useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
-import { generateReceiptPDF } from '@/lib/receipt';
 import { useCanEditFees } from './use-can-edit-fees';
 import { PaymentDialog } from './payment-dialog';
 import { PaymentHistory } from './payment-history';
@@ -31,6 +31,7 @@ interface Invoice {
   fee_name?: string;
   class_group?: string | null;
   class_name?: string | null;
+  admission_no?: string | null;
   items: InvoiceItem[];
 }
 
@@ -38,11 +39,11 @@ interface FeeItem { id: string; name: string; amount: number; class_group: strin
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; arm: string | null; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
-const CATEGORY_GROUPS = ['JSS', 'SS'];
 const ARMS = ['A', 'B', 'C'];
 
 export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
+  const YEAR_GROUPS = useLevels().names;
+  const CATEGORY_GROUPS = levelCategories(YEAR_GROUPS);
   const canEdit = useCanEditFees();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [feeItems, setFeeItems] = useState<FeeItem[]>([]);
@@ -212,22 +213,6 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
     }
   }
 
-  function handleDownloadReceipt(inv: Invoice) {
-    const items = inv.items || [];
-    generateReceiptPDF({
-      schoolName,
-      studentName: inv.student_name || 'Student',
-      admissionNo: '',
-      items: items.map(it => ({ feeName: it.fee_name || 'Fee', amountDue: Number(it.amount_due) })),
-      amountDue: Number(inv.amount_due),
-      amountPaid: Number(inv.amount_paid),
-      balance: Number(inv.amount_due) - Number(inv.amount_paid),
-      paymentMethod: inv.payment_method,
-      paymentRef: inv.payment_ref,
-      date: new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' }),
-    });
-  }
-
   function toggleExpand(id: string) {
     setExpanded(prev => {
       const next = new Set(prev);
@@ -320,7 +305,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                           <button onClick={() => setPayInvoice(inv)} className="text-xs px-2.5 py-1 rounded bg-brand text-brand-ink hover:opacity-90">Pay</button>
                         )}
                         {Number(inv.amount_paid) > 0 && (
-                          <button onClick={() => handleDownloadReceipt(inv)} aria-label="Download receipt" className="text-xs px-2 py-1 rounded border border-line bg-surface hover:bg-surface-2 ml-1.5"><FileText size={16} aria-hidden="true" /></button>
+                          <button onClick={() => toggleExpand(inv.id)} className="text-xs px-2.5 py-1 rounded border border-line bg-surface hover:bg-surface-2 ml-1.5">Receipts</button>
                         )}
                       </td>
                     </tr>
@@ -348,6 +333,11 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
                             </tbody>
                           </table>
                           <PaymentHistory invoiceId={inv.id} canReverse={canEdit}
+                            receipt={{
+                              schoolName, studentName: inv.student_name || 'Student', admissionNo: inv.admission_no || '',
+                              items: items.map(it => ({ feeName: it.fee_name || 'Fee', amountDue: Number(it.amount_due) })),
+                              amountDue: Number(inv.amount_due),
+                            }}
                             version={String(inv.amount_paid)} onChanged={refreshInvoices} />
                         </td>
                       </tr>
@@ -361,7 +351,7 @@ export default function InvoicesTab({ onRefresh }: { onRefresh: () => void }) {
       </div>
 
       {showGenerate && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowGenerate(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[560px] max-w-[95vw] max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">Generate Invoices</h2>

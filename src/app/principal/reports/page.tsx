@@ -1,30 +1,33 @@
 'use client';
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Check, X } from 'lucide-react';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 interface GradeEntry { subject: string; scores: Record<string, number>; total: number | null; grade: string | null; }
 interface ReportCard { id: string; student: string; student_name: string; class_name: string; term: string; academic_year: string; grades: GradeEntry[]; total_score: number | null; total_possible: number | null; average: number | null; class_rank: number | null; is_released: boolean; }
 interface Cls { id: string; name: string; year_group: string | null; }
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 export default function PrincipalReportsPage() {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [selectedClass, setSelectedClass] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
 
 
   useEffect(() => { api.classes.list().then(c => setClsList(c as Cls[])); }, []);
 
   useEffect(() => {
+    if (!term || !academicYear) return;
     setLoading(true);
     const params: Record<string, string> = { term, academic_year: academicYear };
     if (selectedClass) params.class_id = selectedClass;
@@ -102,7 +105,7 @@ export default function PrincipalReportsPage() {
         : <table className="w-full text-xs">
             <thead><tr className="text-xs font-semibold text-muted bg-page">
               <th className="text-left px-4 py-3">Student</th><th className="text-left px-4 py-3">Class</th><th className="text-right px-4 py-3">Average</th>
-              <th className="text-right px-4 py-3">Rank</th><th className="text-center px-4 py-3">Released</th><th className="text-left px-4 py-3">Actions</th>
+              <th className="text-right px-4 py-3">Position in class</th><th className="text-center px-4 py-3">Released</th><th className="text-left px-4 py-3">Actions</th>
             </tr></thead>
             <tbody>{cards.map(c => (
               <tr key={c.id} className="hover:bg-page border-t border-line">
@@ -113,7 +116,7 @@ export default function PrincipalReportsPage() {
                 <td className="px-4 py-3 text-center">{c.is_released ? <span className="text-brand font-semibold inline-flex" aria-hidden="true"><Check size={16} /></span> : <span className="text-danger inline-flex" aria-hidden="true"><X size={16} /></span>}</td>
                 <td className="px-4 py-3">
                   <button onClick={() => toggleRelease(c)} className={`text-xs hover:underline mr-2 ${c.is_released ? 'text-danger' : 'text-brand'}`}>
-                    {c.is_released ? 'Unrelease' : 'Release'}
+                    {c.is_released ? 'Hide from families' : 'Release'}
                   </button>
                 </td>
               </tr>

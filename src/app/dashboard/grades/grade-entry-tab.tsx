@@ -1,9 +1,12 @@
 'use client';
 
+import { useGrading } from '@/lib/use-grading';
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
 import { GradeApproval } from '@/components/grade-approval';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 
@@ -15,9 +18,7 @@ interface Grade {
 interface Student { id: string; first_name: string; last_name: string; class_group: string | null; }
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
-interface GradingConfig { id?: string; school: number; components: { key: string; label: string; max: number; enabled: boolean }[]; grade_boundaries: { name: string; min_pct: number }[]; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
 function calcGrade(total: number, maxPossible: number, boundaries: { name: string; min_pct: number }[]): string {
@@ -37,18 +38,18 @@ const markOf = (g: Grade, key: string): number | null => {
 };
 
 export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [existingGrades, setExistingGrades] = useState<Grade[]>([]);
-  const [grading, setGrading] = useState<GradingConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
   const [marks, setMarks] = useState<Record<string, Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -59,7 +60,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
     setLoading(true);
     setError('');
     try {
-      const me = await auth.me();
       const [clsRes, stuRes, subRes, gdRes] = await Promise.all([
         api.classes.list(),
         api.students.list({ status: 'active' }),
@@ -71,10 +71,6 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       setSubjects(subRes as Subject[]);
       setExistingGrades(gdRes as Grade[]);
 
-      if (me?.school_id) {
-        const gc = await api.gradingConfig.get(me.school_id) as unknown as GradingConfig;
-        setGrading(gc);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
     } finally {
@@ -83,13 +79,14 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   }
   useEffect(() => { loadAll(); }, []);
 
+  const selectedCls = clsList.find(c => String(c.id) === selectedClass);
+  const yg = selectedCls?.year_group || '';
+  const { grading } = useGrading(yg || null);
   const activeComponents = (grading?.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
   const totalMaxPossible = activeComponents.reduce((sum, c) => sum + c.max, 0);
 
-  const selectedCls = clsList.find(c => String(c.id) === selectedClass);
-  const yg = selectedCls?.year_group || '';
   const classStudents = students.filter(s => String(s.class_group) === selectedClass);
   const ygSubjects = subjects.filter(s => s.year_group === yg);
 

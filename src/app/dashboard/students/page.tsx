@@ -4,19 +4,22 @@ import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import StudentsTab from './students-tab';
 import ClassesTab from './classes-tab';
-import { Users, BookOpen } from 'lucide-react';
+import HandoutTab from './handout-tab';
+import { Users, BookOpen, KeyRound } from 'lucide-react';
 
 function StudentsPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [tab, setTab] = useState<'students' | 'classes'>('students');
+  type Tab = 'students' | 'classes' | 'signin';
+  const [tab, setTab] = useState<Tab>('students');
   useEffect(() => {
-    setTab(searchParams.get('tab') === 'classes' ? 'classes' : 'students');
+    const t = searchParams.get('tab');
+    setTab(t === 'classes' || t === 'signin' ? t : 'students');
   }, [searchParams]);
 
-  function go(next: 'students' | 'classes') {
+  function go(next: Tab) {
     setTab(next);
-    router.replace(next === 'classes' ? '/dashboard/students?tab=classes' : '/dashboard/students', { scroll: false });
+    router.replace(next === 'students' ? '/dashboard/students' : `/dashboard/students?tab=${next}`, { scroll: false });
   }
 
   return (
@@ -46,9 +49,17 @@ function StudentsPageInner() {
         >
           <BookOpen size={16} aria-hidden="true" className="inline align-[-3px] mr-1.5" />Classes
         </button>
+        <button
+          onClick={() => go('signin')}
+          className={`px-4 py-2 text-sm font-semibold rounded transition-colors ${
+            tab === 'signin' ? 'bg-brand text-brand-ink' : 'text-muted hover:text-ink'
+          }`}
+        >
+          <KeyRound size={16} aria-hidden="true" className="inline align-[-3px] mr-1.5" />Sign-in details
+        </button>
       </div>
 
-      {tab === 'students' ? <StudentsTab /> : <ClassesTab />}
+      {tab === 'students' ? <StudentsTab /> : tab === 'classes' ? <ClassesTab /> : <HandoutTab />}
     </div>
   );
 }

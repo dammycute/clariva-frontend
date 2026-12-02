@@ -100,10 +100,18 @@ export default function LoginPage() {
   // On a school's own address the middleware drops this cookie, so sign-in is
   // already aimed at that school and nobody has to type a school code.
   const [school, setSchool] = useState('');
+  const [schoolKnown, setSchoolKnown] = useState(false);
   useEffect(() => {
     const match = document.cookie.match(/(?:^|;\s*)school_subdomain=([^;]*)/);
-    if (match) setSchool(decodeURIComponent(match[1]));
+    if (match) { setSchool(decodeURIComponent(match[1])); setSchoolKnown(true); }
   }, []);
+
+  // Two schools can use the same admission number, so a number needs the school's code. On the
+  // school's own address the code is already known; elsewhere a box asks for it (on the slip).
+  const schoolBox = (id: string) => schoolKnown ? null : (
+    <TextField id={id} label="School code" value={school} onChange={e => setSchool(e.target.value.trim())}
+      placeholder="e.g. queens-college" autoComplete="off" autoCapitalize="none" />
+  );
 
   // ---- auth handlers ----
   const handleStaffLogin = useCallback(async () => {
@@ -136,14 +144,14 @@ export default function LoginPage() {
     if (!sid || !pass) return;
     setLoading(true); setError('');
     try {
-      await auth.studentLogin(sid, pass);
+      await auth.studentLogin(sid, pass, school || undefined);
       const wanted = safeRedirect(new URLSearchParams(window.location.search).get('redirect'));
       window.location.href = wanted || '/student';
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
     }
     finally { setLoading(false); }
-  }, []);
+  }, [school]);
 
   const handleParentLogin = useCallback(async () => {
     const adm = parentAdmRef.current?.value.trim();
@@ -176,7 +184,9 @@ export default function LoginPage() {
       <Button onClick={handleStaffLogin} disabled={loading || !staffEmail || !staffPassword} className="w-full">
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="text-[13px] text-muted">Forgot your password? Ask your school administrator to reset it.</p>
+      <p className="text-[13px] text-muted">
+        Staff: ask your school admin to reset your password. Are you the school admin? Contact Clarriva support and we will reset it for you.
+      </p>
     </div>
   );
 
@@ -185,13 +195,14 @@ export default function LoginPage() {
       <TextField ref={studentIdRef} id="student-id" label="Admission number" autoComplete="username"
         value={studentId} onChange={e => setStudentId(e.target.value)}
         onKeyDown={handleKeyDown(handleStudentLogin)} placeholder="e.g. QC/2026/00201" />
+      {schoolBox('student-school')}
       <PasswordField ref={studentPassRef} id="student-password" label="Password" autoComplete="current-password"
         value={studentPassword} onChange={e => setStudentPassword(e.target.value)}
         onKeyDown={handleKeyDown(handleStudentLogin)} />
       <Button onClick={handleStudentLogin} disabled={loading || !studentId || !studentPassword} className="w-full">
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="text-[13px] text-muted">No login details? Ask your school administrator.</p>
+      <p className="text-[13px] text-muted">No login details? Ask your school administrator. Your school code is on your sign-in slip.</p>
     </div>
   );
 
@@ -200,6 +211,7 @@ export default function LoginPage() {
       <TextField ref={parentAdmRef} id="parent-adm" label="Child's admission number" autoComplete="username"
         value={parentAdm} onChange={e => setParentAdm(e.target.value)}
         onKeyDown={handleKeyDown(handleParentLogin)} placeholder="e.g. QC/2026/00201" />
+      {schoolBox('parent-school')}
       <PasswordField ref={parentPassRef} id="parent-password" label="Parent password" autoComplete="current-password"
         value={parentPassword} onChange={e => setParentPassword(e.target.value)}
         onKeyDown={handleKeyDown(handleParentLogin)} />

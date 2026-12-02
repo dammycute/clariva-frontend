@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
+import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
 
@@ -9,7 +10,7 @@ const AREAS = [
   { label: 'My grades', text: 'Your scores for each subject.', href: '/student/grades' },
   { label: 'Attendance', text: 'Days you were present, absent or late.', href: '/student/attendance' },
   { label: 'Timetable', text: 'Your weekly schedule.', href: '/student/timetable' },
-  { label: 'CBT exams', text: 'Exams you can take or have taken.', href: '/student/exams' },
+  { label: 'Online exams', text: 'Exams you can take or have taken.', href: '/student/exams' },
 ];
 
 export default function StudentDashboard() {
@@ -18,12 +19,15 @@ export default function StudentDashboard() {
   const [gradeCount, setGradeCount] = useState(0);
   const [attRate, setAttRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     auth.me().then(user => {
       if (user.role !== 'student') { router.push('/login'); return; }
     }).catch(() => router.push('/login'));
 
+    setLoading(true); setFailed(false);
     (async () => {
       try {
         const me = await auth.me();
@@ -37,10 +41,10 @@ export default function StudentDashboard() {
         const attArr = Array.isArray(att) ? att as Array<{ status: string }> : [];
         const p = attArr.filter(a => a.status === 'present').length;
         setAttRate(attArr.length > 0 ? Math.round((p / attArr.length) * 100) : null);
-      } catch { /* */ }
+      } catch { setFailed(true); }
       finally { setLoading(false); }
     })();
-  }, [router]);
+  }, [router, attempt]);
 
   return (
     <div className="max-w-[1120px]">
@@ -49,10 +53,11 @@ export default function StudentDashboard() {
         {profile && <p className="text-[13px] text-muted mt-1">{profile.admission_no} · {profile.class_name || 'Class not set'}</p>}
       </header>
 
-      <SummaryStrip cols={2} className="mb-6">
+      {failed && <LoadError what="your results and attendance" onRetry={() => setAttempt(a => a + 1)} />}
+      {!failed && <SummaryStrip cols={2} className="mb-6">
         {loading ? Array.from({ length: 2 }).map((_, i) => <StatSkeleton key={i} />) : (
           <>
-            <Stat label="Grades entered" value={gradeCount} />
+            <Stat label="Results available" value={gradeCount} />
             <Stat
               label="Attendance rate"
               value={attRate === null ? '-' : `${attRate}%`}
@@ -61,7 +66,7 @@ export default function StudentDashboard() {
             />
           </>
         )}
-      </SummaryStrip>
+      </SummaryStrip>}
 
       <Panel title="Where to look">
         <LinkList items={AREAS} />

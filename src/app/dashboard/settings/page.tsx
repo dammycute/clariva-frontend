@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, auth } from '@/lib/api';
+import { LevelsSettings } from '@/components/levels-settings';
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
@@ -116,9 +117,17 @@ export default function SettingsPage() {
             <div>
               <label htmlFor="academic-year" className="block text-xs font-semibold text-muted mb-1">Academic Year</label>
               <input id="academic-year" value={(school?.current_academic_year as string) || ''} onChange={e => update('current_academic_year', e.target.value)}
+                placeholder="2026/2027" aria-describedby="academic-year-hint"
                 className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
+              <p id="academic-year-hint" className="text-xs text-muted mt-1">Write it like 2026/2027. Every page starts on this term and year.</p>
             </div>
           </div>
+        </div>
+
+        <div className="bg-surface border border-line rounded p-5">
+          <h2 className="text-sm font-semibold text-ink mb-1">Levels and sections</h2>
+          <p className="text-xs text-muted mb-4">Tick the sections your school teaches. Every list of year groups uses these.</p>
+          <LevelsSettings />
         </div>
 
         <div className="bg-surface border border-line rounded p-5">

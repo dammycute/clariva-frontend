@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Staff { id: string; full_name: string; }
@@ -64,8 +65,7 @@ export default function TimetablePage() {
   const [loading, setLoading] = useState(true);
 
   const [selectedClass, setSelectedClass] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
   const [slots, setSlots] = useState<Record<string, TimeSlot>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');

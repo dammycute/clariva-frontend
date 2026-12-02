@@ -230,6 +230,8 @@ export default function OnboardPage() {
       });
 
       setSuccess({ portalUrl: `https://${form.subdomain}.clarriva.com` });
+      // The last sign-up step is the payment screen (it has "Skip for now").
+      router.replace('/dashboard/pay');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Something went wrong';
       const passwordRefused = (err as { fields?: Record<string, string[]> }).fields?.password;

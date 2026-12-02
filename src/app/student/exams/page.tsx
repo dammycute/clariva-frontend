@@ -45,7 +45,7 @@ export default function StudentExamsPage() {
   return (
     <div className="max-w-[900px]">
       <header className="mb-6">
-        <h1 className="text-[22px] font-semibold text-ink leading-tight">CBT exams</h1>
+        <h1 className="text-[22px] font-semibold text-ink leading-tight">Tests and assignments</h1>
         <p className="text-[13px] text-muted mt-1">Exams set for your class.</p>
       </header>
 

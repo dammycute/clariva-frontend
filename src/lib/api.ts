@@ -3,6 +3,16 @@ import { clearAllAttempts } from '@/lib/exam-store';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
+/** "Please wait about 2 minutes" from a Retry-After header (seconds), or a general wait. */
+export function waitMessage(retryAfter: string | null): string {
+  const seconds = Number(retryAfter);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    const minutes = Math.ceil(seconds / 60);
+    return `Too many tries. Please wait about ${minutes} minute${minutes === 1 ? '' : 's'}, then try again.`;
+  }
+  return 'Too many tries. Please wait a few minutes, then try again.';
+}
+
 export class ApiError extends Error {
   status: number;
   fields: Record<string, string[]>;
@@ -162,6 +172,8 @@ export const BILLING_ROLES = ['school_admin', 'admin_officer'];
 function handleBillingBlock(path: string) {
   if (typeof window === 'undefined') return;
   if (path.includes('/billing/')) return;
+  // The school chose "Skip for now": locked pages explain themselves, so never jump away (no loop).
+  if (sessionStorage.getItem('pay_skipped') === '1') return;
   const role = sessionStorage.getItem('user_role') || '';
   const target = BILLING_ROLES.includes(role) ? '/dashboard/billing' : '/lapsed';
   if (window.location.pathname.startsWith(target)) return;
@@ -227,6 +239,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     let msg = shown.join(' · ');
     if (extra > 0) msg += ` (+${extra} more)`;
     if (!msg) msg = fallback || 'Request failed';
+    // The server's own wording for a rate limit is technical ("throttled"). Say it plainly.
+    if (res.status === 429) msg = waitMessage(res.headers.get('Retry-After'));
     // A 402 or a forced password change is already redirecting; a toast on top of that is noise.
     if (res.status !== 402 && !mustChange) toast.error(msg);
     throw new ApiError(msg, res.status, fields, code);
@@ -254,8 +268,8 @@ export const auth = {
     setTokens(data.access, data.refresh, data.role);
     return data;
   },
-  async studentLogin(studentId: string, password: string) {
-    const data = await request<{ access: string; refresh: string; role?: string }>('POST', '/auth/student-login/', { student_id: studentId, password, device_id: getDeviceId() });
+  async studentLogin(studentId: string, password: string, school?: string) {
+    const data = await request<{ access: string; refresh: string; role?: string }>('POST', '/auth/student-login/', { student_id: studentId, password, device_id: getDeviceId(), ...(school ? { school } : {}) });
     setTokens(data.access, data.refresh, data.role);
     return data;
   },
@@ -293,6 +307,7 @@ export const auth = {
     // Best-effort server-side revoke; local state is cleared regardless.
     if (refresh) void request('POST', '/auth/logout/', { refresh }).catch(() => undefined);
     clearTokens();
+    try { sessionStorage.removeItem('pay_skipped'); } catch { /* nothing to clear */ }
     clearAllAttempts();   // do not leave a student's exam copy on a shared computer
     try { localStorage.removeItem('portal-last-user'); } catch { /* nothing to clear */ }
   },
@@ -306,6 +321,25 @@ function unwrap<T>(data: unknown): T[] {
     return (data as { results: T[] }).results;
   }
   return [];
+}
+
+/** A level (year group) a school teaches. `name` is what classes, subjects and fees store. */
+export interface Level {
+  id: string; name: string; order: number; is_active: boolean; in_use: boolean;
+  section: 'early_years' | 'primary' | 'junior_secondary' | 'senior_secondary';
+  next_level: string | null; next_level_name: string | null;
+}
+
+/** A named set of subjects for a year group, such as Science in SS1. */
+export interface SubjectGroup { id: string; name: string; year_group: string; subjects: string[]; }
+
+/** The marks and grade letters used for one section or year group. */
+export interface GradingScale {
+  section: Level['section'] | null;
+  is_custom: boolean;
+  components: { key: string; label: string; max: number; enabled: boolean }[];
+  grade_boundaries: { name: string; min_pct: number }[];
+  total_possible: number;
 }
 
 function createApi<T = unknown>(basePath: string) {
@@ -387,12 +421,36 @@ export const api = {
   gradingConfig: {
     get: (schoolId: number | string) => request<Record<string, unknown>>('GET', `/schools/${schoolId}/grading/`),
     update: (schoolId: number | string, data: Record<string, unknown>) => request<Record<string, unknown>>('PUT', `/schools/${schoolId}/grading/`, data),
+    /** The scale a year group is marked with (its section's scale, else the school default). */
+    forYearGroup: (schoolId: number | string, yearGroup: string) =>
+      request<GradingScale>('GET', `/schools/${schoolId}/grading/?year_group=${encodeURIComponent(yearGroup)}`),
+    /** One section's scale. Saving it overrides the starting scale; `reset` goes back to it. */
+    section: {
+      get: (schoolId: number | string, section: Level['section']) =>
+        request<GradingScale>('GET', `/schools/${schoolId}/grading/?section=${section}`),
+      save: (schoolId: number | string, section: Level['section'], data: Pick<GradingScale, 'components' | 'grade_boundaries'>) =>
+        request<GradingScale>('PUT', `/schools/${schoolId}/grading/?section=${section}`, data),
+      reset: (schoolId: number | string, section: Level['section']) =>
+        request<GradingScale>('DELETE', `/schools/${schoolId}/grading/?section=${section}`),
+    },
   },
   locations: {
     states: createApi<{ id: number; name: string; code: string }>('/locations/states/'),
     lgas: createApi<{ id: number; name: string; state: number }>('/locations/lgas/'),
   },
   classes: createApi<{ id: string; name: string; year_group: string | null; arm: string | null; academic_year: string | null }>('/classes/'),
+  levels: {
+    ...createApi<Level>('/classes/levels/'),
+    /** Switch every level of one section (such as all of Primary) on or off. */
+    setSection: (section: Level['section'], active: boolean) =>
+      request<Level[]>('POST', '/classes/levels/set_section/', { section, active }),
+  },
+  subjectGroups: {
+    ...createApi<SubjectGroup>('/classes/subject-groups/'),
+    /** Tick the group's subjects for some students, or for a whole class. */
+    apply: (id: string, body: { class_id?: string; students?: string[]; academic_year: string }) =>
+      request<{ students: number; subjects_added: number }>('POST', `/classes/subject-groups/${id}/apply/`, body),
+  },
   staff: createApi('/staff/'),
   feeItems: {
     ...createApi('/fees/items/'),

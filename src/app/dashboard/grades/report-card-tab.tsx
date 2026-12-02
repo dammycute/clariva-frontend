@@ -1,10 +1,14 @@
 'use client';
 
+import { useGrading } from '@/lib/use-grading';
+import { gradeKeyText } from '@/lib/grade-key';
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { api, auth } from '@/lib/api';
+import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Printer } from 'lucide-react';
+import { useSchoolTerm } from '@/lib/use-school-term';
 
 interface GradeEntry {
   subject: string;
@@ -20,11 +24,11 @@ interface ReportCard {
   grades: GradeEntry[];
   total_score: number | null; total_possible: number | null;
   average: number | null; class_rank: number | null;
+  grading_key?: { name: string; min_pct: number }[];
 }
 interface Cls { id: string; name: string; year_group: string | null; }
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 function getGradeColor(grade: string | null): string {
   if (!grade) return 'text-muted';
@@ -34,6 +38,8 @@ function getGradeColor(grade: string | null): string {
 }
 
 export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
   const [cards, setCards] = useState<ReportCard[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,14 +48,18 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
   const [releasing, setReleasing] = useState(false);
 
   const [selectedClass, setSelectedClass] = useState('');
-  const [term, setTerm] = useState('1st Term');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const { term, academicYear, setTerm, setAcademicYear } = useSchoolTerm();
   const [previewCard, setPreviewCard] = useState<ReportCard | null>(null);
-  const [components, setComponents] = useState<{ key: string; label: string; max: number; enabled: boolean }[]>([]);
+  const { grading } = useGrading(clsList.find(c => String(c.id) === selectedClass)?.year_group || null);
+  const components = grading?.components ?? [];
+  /** The key the marks were graded with, kept on the card; the current one for older cards. */
+  const keyFor = (card: ReportCard) => gradeKeyText(
+    card.grading_key?.length ? card.grading_key : (grading?.grade_boundaries ?? []));
 
   const printRef = useRef<HTMLDivElement>(null);
 
   async function loadAll() {
+    if (!term || !academicYear) return;
     setLoading(true);
     const params: Record<string, string> = { term, academic_year: academicYear };
     if (selectedClass) params.class_id = selectedClass;
@@ -109,13 +119,6 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
 
   async function handlePreview(card: ReportCard) {
     setPreviewCard(card);
-    try {
-      const me = await auth.me();
-      if (me?.school_id) {
-        const gc = await api.gradingConfig.get(me.school_id) as unknown as { components: typeof components };
-        setComponents(gc.components || []);
-      }
-    } catch { /* ignore */ }
   }
 
   function handlePrint() {
@@ -187,7 +190,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
         <div><div class="lbl">Average</div><div class="val">${cardToPrint.average != null ? cardToPrint.average + '%' : '-'}</div></div>
         <div><div class="lbl">Class Rank</div><div class="val">${cardToPrint.class_rank != null ? cardToPrint.class_rank : '-'}</div></div>
       </div>
-      <div class="legend">WAEC Grading: A1(75-100%) B2(70-74%) B3(65-69%) C4(60-64%) C5(55-59%) C6(50-54%) D7(45-49%) E8(40-44%) F9(0-39%)</div>
+      <div class="legend">Grading: ${keyFor(cardToPrint)}</div>
       <div class="footer">Generated on ${new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })} via Clarriva</div>
     </body></html>`);
     doc.close();
@@ -264,7 +267,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
               <tr className="text-xs font-semibold text-muted bg-page">
                 <th className="text-left px-4 py-3">Student</th><th className="text-left px-4 py-3">Class</th>
                 <th className="text-right px-4 py-3">Subjects</th><th className="text-right px-4 py-3">Average</th>
-                <th className="text-right px-4 py-3">Rank</th><th className="text-left px-4 py-3">Actions</th>
+                <th className="text-right px-4 py-3">Position in class</th><th className="text-left px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -279,7 +282,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
                     <button onClick={() => handlePreview(c)} className="text-xs text-brand hover:underline mr-3">Preview</button>
                     <button onClick={() => toggleRelease(c)} disabled={releasing}
                       className={`text-xs hover:underline disabled:opacity-50 ${c.is_released ? 'text-danger' : 'text-brand'}`}>
-                      {c.is_released ? 'Unrelease' : 'Release'}
+                      {c.is_released ? 'Hide from families' : 'Release'}
                     </button>
                   </td>
                 </tr>
@@ -356,8 +359,8 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
               </div>
 
               <div className="text-xs text-muted border-t border-line pt-2 mt-2">
-                <span className="font-semibold">WAEC Grading:</span>{' '}
-                A1(75-100%) B2(70-74%) B3(65-69%) C4(60-64%) C5(55-59%) C6(50-54%) D7(45-49%) E8(40-44%) F9(0-39%)
+                <span className="font-semibold">Grading:</span>{' '}
+                {keyFor(cardToPrint)}
               </div>
               <div className="text-xs text-muted mt-1">Generated on {new Date().toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })} via Clarriva</div>
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
@@ -8,9 +9,10 @@ import { Check, X } from 'lucide-react';
 interface Subject { id: string; name: string; code: string; year_group: string | null; class_name: string | null; teacher: string | null; teacher_name: string | null; is_core: boolean; }
 interface Staff { id: string; full_name: string; }
 
-const YEAR_GROUPS = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3'];
 
 export default function SubjectsTab({ onRefresh }: { onRefresh: () => void }) {
+  const levelList = useLevels();
+  const YEAR_GROUPS = levelList.names;
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,10 +137,10 @@ export default function SubjectsTab({ onRefresh }: { onRefresh: () => void }) {
         )}
       </div>
 
-      <ConfirmDialog open={!!confirmDelete} title="Delete Subject" message="Delete this subject? This may affect existing grades." onConfirm={() => confirmDelete && handleDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)} />
+      <ConfirmDialog open={!!confirmDelete} title="Delete Subject" message="A subject that has marks cannot be deleted. Delete this subject?" onConfirm={() => confirmDelete && handleDelete(confirmDelete)} onCancel={() => setConfirmDelete(null)} />
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center" onClick={() => setShowForm(false)}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-surface rounded w-[480px] max-w-[95vw]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 pb-0">
               <h2 className="text-base font-semibold text-ink">{editId ? 'Edit Subject' : 'Add Subject'}</h2>

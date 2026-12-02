@@ -5,18 +5,31 @@ interface ReceiptItem {
   amountDue: number;
 }
 
-interface ReceiptData {
+export interface ReceiptData {
   schoolName: string;
   studentName: string;
   admissionNo: string;
+  /** What the bill is for. */
   items: ReceiptItem[];
+  /** Total of the bill. */
   amountDue: number;
+  /** Money received so far on the whole bill. */
   amountPaid: number;
   balance: number;
+  /** This one payment. */
+  receivedNow: number;
   paymentMethod: string | null;
   paymentRef: string | null;
+  /** The day the money was recorded, not the day the receipt is printed. */
   date: string;
+  receiptNo: string;
 }
+
+/** The built-in PDF font has no naira sign, so the money is written as NGN. */
+export const ngn = (n: number) => `NGN ${n.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** A short number a person can read out: the first 8 characters of the payment id. */
+export const receiptNumber = (paymentId: string) => `R-${paymentId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
 export function generateReceiptPDF(data: ReceiptData) {
   const doc = new jsPDF({ unit: 'mm', format: 'a5' });
@@ -57,7 +70,8 @@ export function generateReceiptPDF(data: ReceiptData) {
   doc.setFontSize(9);
   const fields = [
     { label: 'Student:', value: data.studentName, col: 'left' },
-    { label: 'Admission No:', value: data.admissionNo, col: 'left' },
+    { label: 'Admission No:', value: data.admissionNo || '—', col: 'left' },
+    { label: 'Receipt No:', value: data.receiptNo, col: 'left' },
     { label: 'Date:', value: data.date, col: 'right' },
     { label: 'Method:', value: data.paymentMethod || '—', col: 'right' },
     { label: 'Ref No:', value: data.paymentRef || '—', col: 'right' },
@@ -76,7 +90,7 @@ export function generateReceiptPDF(data: ReceiptData) {
 
   y += 4;
   const tableX = 15;
-  const colWidths = [50, 25, 25, 30];
+  const colWidths = [40, 32, 32, 32];
   const totalW = colWidths.reduce((a, b) => a + b, 0);
   const headers = ['Fee Item', 'Due', 'Paid', 'Balance'];
 
@@ -102,7 +116,7 @@ export function generateReceiptPDF(data: ReceiptData) {
     doc.setFontSize(8);
     const rowValues = [
       item.feeName,
-      `₦${item.amountDue.toLocaleString()}`,
+      ngn(item.amountDue),
       '',
       '',
     ];
@@ -119,7 +133,7 @@ export function generateReceiptPDF(data: ReceiptData) {
   doc.setTextColor(13, 43, 85);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  const totalValues = ['Total', `₦${data.amountDue.toLocaleString()}`, `₦${data.amountPaid.toLocaleString()}`, `₦${data.balance.toLocaleString()}`];
+  const totalValues = ['Total', ngn(data.amountDue), ngn(data.amountPaid), ngn(data.balance)];
   cx = tableX;
   totalValues.forEach((v, i) => {
     if (i === 3 && data.balance > 0) {
@@ -132,9 +146,14 @@ export function generateReceiptPDF(data: ReceiptData) {
     doc.text(v, cx + 2, y + 4);
     cx += colWidths[i];
   });
-  y += 8;
+  y += 9;
 
-  const footerY = doc.internal.pageSize.getHeight() - 15;
+  doc.setTextColor(13, 43, 85);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text(`Received now: ${ngn(data.receivedNow)}`, tableX, y);
+  y += 2;
+
   doc.setDrawColor(200, 200, 200);
   doc.setLineWidth(0.3);
   doc.line(15, y + 4, pageW - 15, y + 4);
@@ -142,7 +161,7 @@ export function generateReceiptPDF(data: ReceiptData) {
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
   doc.text('This is a computer-generated receipt. No signature required.', pageW / 2, y + 12, { align: 'center' });
-  doc.text(`Generated on ${data.date} via Clarriva`, pageW / 2, y + 17, { align: 'center' });
+  doc.text(`Payment recorded on ${data.date} via Clarriva`, pageW / 2, y + 17, { align: 'center' });
 
-  doc.save(`receipt-${data.admissionNo}.pdf`);
+  doc.save(`receipt-${data.receiptNo}.pdf`);
 }

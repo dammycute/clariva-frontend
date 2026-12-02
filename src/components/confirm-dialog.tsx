@@ -10,9 +10,13 @@ interface Props {
   onCancel: () => void;
   confirmLabel?: string;
   loading?: boolean;
+  /** What the button says while working. Defaults to the confirm label. */
+  loadingLabel?: string;
+  /** `brand` for a safe action such as Approve. Delete-style actions stay red. */
+  tone?: 'danger' | 'brand';
 }
 
-export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, confirmLabel = 'Delete', loading }: Props) {
+export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, confirmLabel = 'Delete', loading, loadingLabel, tone = 'danger' }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -90,9 +94,9 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
             ref={confirmRef}
             onClick={onConfirm}
             disabled={loading}
-            className="text-sm px-4 py-2.5 rounded bg-danger text-brand-ink hover:bg-danger disabled:opacity-50 cursor-pointer min-h-[40px]"
+            className={`text-sm px-4 py-2.5 rounded text-brand-ink disabled:opacity-50 cursor-pointer min-h-[40px] ${tone === 'brand' ? 'bg-brand hover:opacity-90' : 'bg-danger hover:bg-danger'}`}
           >
-            {loading ? 'Deleting…' : confirmLabel}
+            {loading ? (loadingLabel ?? (confirmLabel === 'Delete' ? 'Deleting…' : 'Working…')) : confirmLabel}
           </button>
         </div>
       </div>
