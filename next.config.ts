@@ -1,6 +1,19 @@
 import type { NextConfig } from "next";
 
+import { PRIVATE_PATHS } from './src/lib/seo';
+
+const PAGES = PRIVATE_PATHS.filter(p => p !== '/api/');
+
 const nextConfig: NextConfig = {
+  async headers() {
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+    return [
+      // Signed-in and token pages are never listed in search.
+      ...PAGES.flatMap(p => [{ source: p, headers: noindex }, { source: `${p}/:path*`, headers: noindex }]),
+      // The set-password link must never leak as a referrer.
+      { source: '/set-password', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ];
+  },
   async redirects() {
     return [
       // The platform console moved from /super_admin to /admin; keep old links and bookmarks working.
