@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.fn();
 const downloadCsv = vi.fn();
+const downloadSlipsPdf = vi.fn();
 const printSlips = vi.fn();
 const studentsList = vi.fn();
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/api', () => ({
   auth: { me: () => Promise.resolve({ school_id: 'sch1' }) },
 }));
 vi.mock('@/lib/csv', () => ({ downloadCsv: (...a: unknown[]) => downloadCsv(...a) }));
+vi.mock('@/lib/slips-pdf', () => ({ downloadSlipsPdf: (...a: unknown[]) => downloadSlipsPdf(...a) }));
 vi.mock('@/lib/slips', async () => {
   const real = await vi.importActual<typeof import('@/lib/slips')>('@/lib/slips');
   return { ...real, printSlips: (...a: unknown[]) => printSlips(...a) };
@@ -31,7 +33,7 @@ import { ClassBuilder } from '@/components/class-builder';
 import HandoutTab from '@/app/dashboard/students/handout-tab';
 import { SETUP_GUIDE } from '@/lib/setup-guide';
 
-beforeEach(() => { request.mockReset(); downloadCsv.mockReset(); printSlips.mockReset(); studentsList.mockReset(); });
+beforeEach(() => { request.mockReset(); downloadCsv.mockReset(); downloadSlipsPdf.mockReset(); printSlips.mockReset(); studentsList.mockReset(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const statusWith = (doneIds: number[]) => Object.fromEntries(SETUP_GUIDE.map(s => [s.id, { done: doneIds.includes(s.id), detail: `detail ${s.id}` }]));
@@ -163,11 +165,14 @@ describe('sign-in details screen', () => {
     await openClass();
     fireEvent.click(screen.getByText('Make logins for 1 student who has none'));
     expect(await screen.findByText(/Ready to hand out \(1\)/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Download as a file'));
-    const [name, headers, rows] = downloadCsv.mock.calls[0] as [string, string[], string[][]];
+    fireEvent.click(screen.getByText('Download PDF'));
+    await waitFor(() => expect(downloadSlipsPdf).toHaveBeenCalled());
+    const [kind, code, slips, name] = downloadSlipsPdf.mock.calls[0] as ['students' | 'staff', string, { name: string; admission_no: string; password: string; parent_password: string }[], string];
+    expect(kind).toBe('students');
+    expect(code).toBe('queens');
     expect(name).toContain('JSS1A');
-    expect(headers).toContain('School code');
-    expect(rows[0]).toEqual(['Bayo Eze', 'JSS1A', 'queens', 'A2', 'pw2', 'pp2', '']);
+    expect(name).toMatch(/\.pdf$/);
+    expect(slips[0]).toMatchObject({ name: 'Bayo Eze', admission_no: 'A2', password: 'pw2', parent_password: 'pp2' });
     await waitFor(() => expect(request).toHaveBeenCalledWith('POST', '/schools/sch1/setup_mark/', { step: 'handout' }));
   });
 

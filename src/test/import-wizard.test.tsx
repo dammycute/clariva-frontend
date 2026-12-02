@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.fn();
 const downloadCsv = vi.fn();
+const downloadSlipsPdf = vi.fn();
 
 vi.mock('@/lib/api', () => ({
   request: (...a: unknown[]) => request(...a),
@@ -14,6 +15,7 @@ vi.mock('@/lib/api', () => ({
   auth: { me: () => Promise.resolve({ school_id: 'sch1' }) },
 }));
 vi.mock('@/lib/csv', () => ({ downloadCsv: (...a: unknown[]) => downloadCsv(...a) }));
+vi.mock('@/lib/slips-pdf', () => ({ downloadSlipsPdf: (...a: unknown[]) => downloadSlipsPdf(...a) }));
 
 import { ImportWizard } from '@/components/import-wizard';
 
@@ -61,7 +63,7 @@ function route(overrides: Record<string, unknown> = {}) {
   });
 }
 
-beforeEach(() => { request.mockReset(); downloadCsv.mockReset(); route(); });
+beforeEach(() => { request.mockReset(); downloadCsv.mockReset(); downloadSlipsPdf.mockReset(); route(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function startWith(text = 'Surname\tSex\tClass\nObi\tF\tJSS2A\n') {
@@ -212,12 +214,13 @@ describe('saving', () => {
     fireEvent.click(screen.getByText(/Add 2 students/));
     expect(await screen.findByText(/students added/)).toBeInTheDocument();
     expect(request.mock.calls.filter(c => String(c[1]).endsWith('/run/')).length).toBe(2);
-    fireEvent.click(screen.getByText('Download as a file'));
-    const [name, headers, rows] = downloadCsv.mock.calls[0] as [string, string[], string[][]];
-    expect(name).toBe('students-sign-in-details.csv');
-    expect(headers).toContain('School code');
-    expect(rows[0]).toContain('queens');
-    expect(rows).toHaveLength(3);
+    fireEvent.click(screen.getByText('Download PDF'));
+    await waitFor(() => expect(downloadSlipsPdf).toHaveBeenCalled());
+    const [kind, code, slips, name] = downloadSlipsPdf.mock.calls[0] as ['students' | 'staff', string, unknown[], string];
+    expect(kind).toBe('students');
+    expect(code).toBe('queens');
+    expect(name).toBe('students-sign-in-slips.pdf');
+    expect(slips).toHaveLength(3);
   });
 
   it('keeps going from where it stopped after a failure, adding nobody twice', async () => {
@@ -235,8 +238,9 @@ describe('saving', () => {
     fireEvent.click(screen.getByText('Continue'));
     expect(await screen.findByText(/students added/)).toBeInTheDocument();
     // the people shown before the failure are not lost
-    fireEvent.click(screen.getByText('Download as a file'));
-    expect((downloadCsv.mock.calls[0][2] as string[][]).length).toBe(3);
+    fireEvent.click(screen.getByText('Download PDF'));
+    await waitFor(() => expect(downloadSlipsPdf).toHaveBeenCalled());
+    expect((downloadSlipsPdf.mock.calls[0][2] as unknown[]).length).toBe(3);
   });
 
   it('warns before closing when the sign-in details were not saved', async () => {
@@ -254,9 +258,10 @@ describe('saving', () => {
     fireEvent.click(screen.getByText('Close'));
     expect(ask).toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Download as a file'));
+    fireEvent.click(screen.getByText('Download PDF'));
+    await waitFor(() => expect(downloadSlipsPdf).toHaveBeenCalled());
     fireEvent.click(screen.getByText('Close'));
-    expect(onClose).toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('shows rows that could not be saved', async () => {
@@ -275,8 +280,9 @@ describe('saving', () => {
     fireEvent.click(screen.getByText(/Add 2 students/));
     fireEvent.click(await screen.findByText('I lost the slips: make new passwords'));
     await waitFor(() => expect(request).toHaveBeenCalledWith('POST', '/imports/imp1/regenerate/', { include_parents: true }));
-    fireEvent.click(await screen.findByText('Download as a file'));
-    expect((downloadCsv.mock.calls[0][2] as string[][])[0]).toContain('NEWPASS');
+    fireEvent.click(await screen.findByText('Download PDF'));
+    await waitFor(() => expect(downloadSlipsPdf).toHaveBeenCalled());
+    expect((downloadSlipsPdf.mock.calls[0][2] as { password: string }[])[0].password).toBe('NEWPASS');
   });
 
   it('asks before undoing an import', async () => {

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, auth, request } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
-import { markHandedOut, printSlips, slipsCsv } from '@/lib/slips';
+import { markHandedOut, printSlips } from '@/lib/slips';
+import { downloadSlipsPdf } from '@/lib/slips-pdf';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { LoadError } from '@/components/load-error';
@@ -553,9 +554,9 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
           {!undone && made.length > 0 && (
             <section className="border border-line rounded p-3 space-y-2">
               <h3 className="text-sm font-semibold">Sign-in details</h3>
-              <p className="text-xs text-muted">Passwords are shown only now and are not kept. Download or print them before you close.{kind === 'students' && schoolCode ? ` The school code is ${schoolCode}.` : ''}</p>
+              <p className="text-xs text-muted">Passwords are shown only now and are not kept. Download the PDF (ten slips to a page, cut along the dashed lines) or print them before you close.{kind === 'students' && schoolCode ? ` The school code is ${schoolCode}.` : ''}</p>
               <div className="flex flex-wrap gap-2">
-                <Button className="h-9" onClick={() => { const c = slipsCsv(kind, schoolCode, made); downloadCsv(`${kind}-sign-in-details.csv`, c.headers, c.rows); setHandedOut(true); void markHandedOut(schoolId); }}>Download as a file</Button>
+                <Button className="h-9" onClick={async () => { await downloadSlipsPdf(kind, schoolCode, made, `${kind}-sign-in-slips.pdf`); setHandedOut(true); void markHandedOut(schoolId); }}>Download PDF</Button>
                 <Button variant="secondary" className="h-9" onClick={() => { if (printSlips(kind, schoolCode, made)) { setHandedOut(true); void markHandedOut(schoolId); } else setError('Your browser blocked the print window. Allow pop-ups, or download the file.'); }}>Print slips</Button>
               </div>
             </section>
