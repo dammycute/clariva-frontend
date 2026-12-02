@@ -298,10 +298,36 @@ export const auth = {
   },
   /** Super admin makes another admin from an email. The details are emailed, and come back once. */
   async generateAdminLogin(payload: { email: string; first_name?: string; last_name?: string }) {
-    return request<{ email: string; password: string; emailed: boolean; user: Record<string, unknown> }>(
+    return request<{ email: string; emailed: boolean; link?: string; user: Record<string, unknown> }>(
       'POST', '/auth/admin/generate-login/', payload,
     );
   },
+  /** Staff sign in with a code sent to a confirmed phone. The answer is the same for every number. */
+  phoneLoginSend: (phone: string) => request<{ detail: string }>('POST', '/auth/phone-login/send-code/', { phone }),
+  async phoneLoginVerify(phone: string, code: string) {
+    const data = await request<{ access: string; refresh: string; role?: string }>(
+      'POST', '/auth/phone-login/verify/', { phone, code, device_id: getDeviceId() },
+    );
+    setTokens(data.access, data.refresh, data.role);
+    return data;
+  },
+  /** Forgotten password: a code goes to the email (if it is a staff email), then a new password. */
+  resetRequest: (email: string) => request<{ detail: string }>('POST', '/auth/password-reset/request/', { email }),
+  resetConfirm: (email: string, code: string, password: string) =>
+    request<{ detail: string }>('POST', '/auth/password-reset/confirm/', { email, code, password }),
+  /** A single-use link from an invitation email. */
+  setPasswordCheck: (token: string) =>
+    request<{ valid: boolean; first_name: string; email: string }>('POST', '/auth/set-password/check/', { token }),
+  setPassword: (token: string, password: string) =>
+    request<{ detail: string; email: string }>('POST', '/auth/set-password/', { token, password }),
+  /** Confirm the phone number or the email on your own account. */
+  phoneSendCode: (phone: string) => request<{ detail: string }>('POST', '/auth/phone/send-code/', { phone }),
+  phoneVerify: (phone: string, code: string) =>
+    request<{ verified: boolean; phone: string }>('POST', '/auth/phone/verify/', { phone, code }),
+  emailSendCode: () => request<{ detail: string }>('POST', '/auth/email/send-code/', {}),
+  emailVerify: (code: string) => request<{ verified: boolean }>('POST', '/auth/email/verify/', { code }),
+  /** Stop one kind of optional email, from the link inside it. */
+  unsubscribe: (token: string) => request<{ detail?: string }>('POST', '/messaging/unsubscribe/', { token }),
   logout() {
     const refresh = typeof window !== 'undefined' ? sessionStorage.getItem('refresh_token') : null;
     // Best-effort server-side revoke; local state is cleared regardless.

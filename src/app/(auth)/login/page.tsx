@@ -113,6 +113,49 @@ export default function LoginPage() {
       placeholder="e.g. queens-college" autoComplete="off" autoCapitalize="none" />
   );
 
+  // Where staff land after any kind of sign-in. The middleware sends anyone who asked for the wrong
+  // portal to their own home page.
+  const goHome = (role?: string) => {
+    const wanted = safeRedirect(new URLSearchParams(window.location.search).get('redirect'));
+    if (wanted) { window.location.href = wanted; return; }
+    if (role === 'teacher') { window.location.href = '/teacher'; return; }
+    if (role === 'principal') { window.location.href = '/principal'; return; }
+    if (role === 'bursary') { window.location.href = '/bursary'; return; }
+    if (role === 'parent' || role === 'guardian') { window.location.href = '/guardian/dashboard'; return; }
+    if (role === 'super_admin') { window.location.href = '/admin'; return; }
+    window.location.href = '/dashboard';
+  };
+
+  // staff sign-in with a code sent to a confirmed phone
+  const [staffMode, setStaffMode] = useState<'password' | 'phone'>('password');
+  const [phone, setPhone] = useState('');
+  const [phoneCode, setPhoneCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [phoneNote, setPhoneNote] = useState('');
+
+  const sendPhoneCode = async () => {
+    if (!phone.trim()) return;
+    setLoading(true); setError('');
+    try {
+      const res = await auth.phoneLoginSend(phone.trim());
+      setPhoneNote(res.detail);
+      setCodeSent(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'We could not send the code. Try again.');
+    } finally { setLoading(false); }
+  };
+
+  const handlePhoneLogin = async () => {
+    if (!phone.trim() || phoneCode.length !== 6) return;
+    setLoading(true); setError('');
+    try {
+      const data = await auth.phoneLoginVerify(phone.trim(), phoneCode);
+      goHome(data.role);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'The number or the code is wrong.');
+    } finally { setLoading(false); }
+  };
+
   // ---- auth handlers ----
   const handleStaffLogin = useCallback(async () => {
     const email = staffEmailRef.current?.value;
@@ -121,17 +164,7 @@ export default function LoginPage() {
     setLoading(true); setError('');
     try {
       const data = await auth.login(email, pass, school || undefined);
-      const role = data.role;
-      // Go back to the page the person wanted. The middleware sends anyone
-      // who asked for the wrong portal to their own home page.
-      const wanted = safeRedirect(new URLSearchParams(window.location.search).get('redirect'));
-      if (wanted) { window.location.href = wanted; return; }
-      if (role === 'teacher') { window.location.href = '/teacher'; return; }
-      if (role === 'principal') { window.location.href = '/principal'; return; }
-      if (role === 'bursary') { window.location.href = '/bursary'; return; }
-      if (role === 'parent' || role === 'guardian') { window.location.href = '/guardian/dashboard'; return; }
-      if (role === 'super_admin') { window.location.href = '/admin'; return; }
-      window.location.href = '/dashboard';
+      goHome(data.role);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid credentials');
     }
@@ -173,7 +206,36 @@ export default function LoginPage() {
   };
 
   // ---- form renderers ----
-  const renderStaffForm = () => (
+  const renderPhoneForm = () => (
+    <div className="space-y-4">
+      <TextField id="staff-phone" label="Mobile number" type="tel" autoComplete="tel" inputMode="tel"
+        value={phone} onChange={e => { setPhone(e.target.value); setCodeSent(false); setPhoneCode(''); }}
+        placeholder="0803 123 4567" hint="Use the number you confirmed in My account." />
+      {!codeSent ? (
+        <Button onClick={sendPhoneCode} disabled={loading || !phone.trim()} className="w-full">
+          {loading ? 'Sending…' : 'Send me a code'}
+        </Button>
+      ) : (
+        <>
+          {phoneNote && <p role="status" className="text-[13px] text-muted">{phoneNote}</p>}
+          <TextField id="staff-phone-code" label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+            value={phoneCode} onChange={e => setPhoneCode(e.target.value.replace(/\D/g, ''))}
+            onKeyDown={handleKeyDown(handlePhoneLogin)} />
+          <Button onClick={handlePhoneLogin} disabled={loading || phoneCode.length !== 6} className="w-full">
+            {loading ? 'Signing in…' : 'Sign in'}
+          </Button>
+          <button type="button" onClick={sendPhoneCode} disabled={loading}
+            className="text-[13px] text-muted underline underline-offset-2 hover:text-ink cursor-pointer">Send a new code</button>
+        </>
+      )}
+      <p className="text-[13px] text-muted">
+        <button type="button" onClick={() => { setStaffMode('password'); setError(''); }}
+          className="underline underline-offset-2 hover:text-ink cursor-pointer">Sign in with a password instead</button>
+      </p>
+    </div>
+  );
+
+  const renderStaffForm = () => staffMode === 'phone' ? renderPhoneForm() : (
     <div className="space-y-4">
       <TextField ref={staffEmailRef} id="staff-email" label="Email" type="email" autoComplete="username"
         value={staffEmail} onChange={e => setStaffEmail(e.target.value)}
@@ -184,8 +246,10 @@ export default function LoginPage() {
       <Button onClick={handleStaffLogin} disabled={loading || !staffEmail || !staffPassword} className="w-full">
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="text-[13px] text-muted">
-        Staff: ask your school admin to reset your password. Are you the school admin? Contact Clarriva support and we will reset it for you.
+      <p className="text-[13px] text-muted flex flex-wrap gap-x-4 gap-y-1">
+        <Link href="/forgot-password" className="underline underline-offset-2 hover:text-ink">Forgot your password?</Link>
+        <button type="button" onClick={() => { setStaffMode('phone'); setError(''); }}
+          className="underline underline-offset-2 hover:text-ink cursor-pointer">Sign in with a phone code</button>
       </p>
     </div>
   );
