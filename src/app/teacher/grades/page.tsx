@@ -1,7 +1,7 @@
 'use client';
 import { useGrading } from '@/lib/use-grading';
 import { useState, useEffect } from 'react';
-import { api, request } from '@/lib/api';
+import { api, auth, request } from '@/lib/api';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
 import { TERM_NAMES, useSchoolTerm } from '@/lib/use-school-term';
 import { markProblem } from '@/lib/mark-check';
@@ -80,17 +80,19 @@ export default function TeacherGradesPage() {
 
   useEffect(() => {
     (async () => {
+      const me = await auth.me();
       const [mySubs, cls] = await Promise.all([
         api.subjects.list({ teacher_id: 'me' }) as Promise<Subject[]>,
         api.classes.list({ teacher_id: 'me' }) as unknown as Promise<Cls[]>,
       ]);
       setClasses(cls);
-      setFormTeacherClasses(cls.filter(c => c.form_teacher));
-
+      // The list also holds classes taught but not led, so a form class is one this teacher leads.
+      const mine = cls.filter(c => c.form_teacher && String(c.form_teacher) === String(me.id));
+      setFormTeacherClasses(mine);
 
       const seen = new Set(mySubs.map(s => s.id));
       const allSubs = [...mySubs];
-      const ftYgs = [...new Set(cls.filter(c => c.form_teacher).map(c => c.year_group).filter(Boolean))] as string[];
+      const ftYgs = [...new Set(mine.map(c => c.year_group).filter(Boolean))] as string[];
       if (ftYgs.length > 0) {
         const ygSubs = (await Promise.all(ftYgs.map(yg => api.subjects.list({ year_group: yg }) as Promise<Subject[]>))).flat();
         for (const s of ygSubs) {
@@ -218,7 +220,7 @@ export default function TeacherGradesPage() {
           className="text-sm border border-line rounded px-3 py-2 bg-surface outline-none">
           <option value="">Select class</option>
           {classes.map(c => <option key={c.id} value={c.id}>
-            {c.name}{c.form_teacher ? ' (Form Teacher)' : ''}
+            {c.name}{formTeacherClasses.some(f => f.id === c.id) ? ' (Form Teacher)' : ''}
           </option>)}
         </select>
         <button onClick={() => { void saveAll(); }} disabled={!selectedClass || !selectedSubject || saving || !term}

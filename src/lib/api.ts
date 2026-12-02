@@ -330,6 +330,9 @@ export interface Level {
   next_level: string | null; next_level_name: string | null;
 }
 
+/** A named set of subjects for a year group, such as Science in SS1. */
+export interface SubjectGroup { id: string; name: string; year_group: string; subjects: string[]; }
+
 /** The marks and grade letters used for one section or year group. */
 export interface GradingScale {
   section: Level['section'] | null;
@@ -441,6 +444,12 @@ export const api = {
     /** Switch every level of one section (such as all of Primary) on or off. */
     setSection: (section: Level['section'], active: boolean) =>
       request<Level[]>('POST', '/classes/levels/set_section/', { section, active }),
+  },
+  subjectGroups: {
+    ...createApi<SubjectGroup>('/classes/subject-groups/'),
+    /** Tick the group's subjects for some students, or for a whole class. */
+    apply: (id: string, body: { class_id?: string; students?: string[]; academic_year: string }) =>
+      request<{ students: number; subjects_added: number }>('POST', `/classes/subject-groups/${id}/apply/`, body),
   },
   staff: createApi('/staff/'),
   feeItems: {

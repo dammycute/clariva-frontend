@@ -2,16 +2,19 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { BookOpen, FilePenLine, FileText, Settings } from 'lucide-react';
+import { BookOpen, FilePenLine, FileText, Settings, Users } from 'lucide-react';
 import SubjectsTab from './subjects-tab';
 import GradeEntryTab from './grade-entry-tab';
 import ReportCardTab from './report-card-tab';
 import GradingSettingsTab from './grading-settings-tab';
+import TeachingTab from './teaching-tab';
+import { SubjectGroups } from '@/components/subject-groups';
 
-type Tab = 'subjects' | 'entry' | 'reports' | 'settings';
+type Tab = 'subjects' | 'teaching' | 'entry' | 'reports' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: 'subjects', label: 'Subjects', icon: <BookOpen size={16} /> },
+  { id: 'teaching', label: 'Who teaches what', icon: <Users size={16} /> },
   { id: 'entry', label: 'Grade Entry', icon: <FilePenLine size={16} /> },
   { id: 'reports', label: 'Report Cards', icon: <FileText size={16} /> },
   { id: 'settings', label: 'Settings', icon: <Settings size={16} /> },
@@ -62,9 +65,15 @@ function GradesPageInner() {
       </div>
 
       <div role="tabpanel">
-        {tab === 'subjects' && <SubjectsTab key={`sub-${refreshKey}`} onRefresh={refresh} />}
+        {tab === 'subjects' && (
+          <>
+            <SubjectsTab key={`sub-${refreshKey}`} onRefresh={refresh} />
+            <SubjectGroups />
+          </>
+        )}
         {tab === 'entry' && <GradeEntryTab key={`entry-${refreshKey}`} onRefresh={refresh} />}
         {tab === 'reports' && <ReportCardTab key={`rep-${refreshKey}`} onRefresh={refresh} />}
+        {tab === 'teaching' && <TeachingTab key={`tt-${refreshKey}`} />}
         {tab === 'settings' && <GradingSettingsTab key={`gs-${refreshKey}`} />}
       </div>
     </div>
