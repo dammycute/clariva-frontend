@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 
-export const metadata = { title: 'Terms of service | Clarriva' };
+export const metadata = { title: 'Terms of service', alternates: { canonical: '/terms' } };
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
