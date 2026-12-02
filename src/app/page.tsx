@@ -10,6 +10,7 @@ import { PricingCalculator } from '@/components/landing/pricing-calculator';
 import { CbtIllustration, FeesIllustration, ResultsIllustration } from '@/components/landing/illustrations';
 import { HeroIllustration } from '@/components/landing/hero-illustration';
 import { BLOCK_SIZE, PRICE_PER_BLOCK, WHATSAPP_DISPLAY, WHATSAPP_LINK, naira, rangeFor } from '@/lib/pricing';
+import { Logo } from '@/components/logo';
 
 export const metadata: Metadata = {
   title: 'Clarriva: school management for Nigerian secondary schools',
@@ -105,7 +106,7 @@ export default function LandingPage() {
 
       <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 sm:px-5 h-[72px] flex items-center justify-between gap-3 sm:gap-6">
-          <Link href="/" className="font-display text-2xl font-semibold tracking-tight shrink-0">Clarriva</Link>
+          <Link href="/" aria-label="Clarriva home" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
           <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
             <a href="#features" className="text-[15px] text-muted hover:text-ink py-3">Features</a>
             <a href="#start" className="text-[15px] text-muted hover:text-ink py-3">How it works</a>
@@ -289,7 +290,7 @@ export default function LandingPage() {
             </Reveal>
             <div className="mt-12 grid lg:grid-cols-2 gap-5 items-stretch">
               <Reveal className="h-full">
-                <div className="h-full rounded-3xl bg-[#0D2B55] p-7 sm:p-9 text-white">
+                <div className="h-full rounded-3xl bg-[#14145A] p-7 sm:p-9 text-white">
                   <p className="text-sm text-white/70">Per term</p>
                   <p className="mt-2 font-display text-6xl font-semibold tracking-tight">{naira(PRICE_PER_BLOCK)}</p>
                   <p className="mt-1 text-white/80">for every {BLOCK_SIZE} students</p>
@@ -303,7 +304,7 @@ export default function LandingPage() {
                       <tr><td className="py-3 text-white/70">More than {3 * BLOCK_SIZE}</td><td className="py-3 text-right text-white/70">{naira(PRICE_PER_BLOCK)} for each extra {BLOCK_SIZE}</td></tr>
                     </tbody>
                   </table>
-                  <a href="#demo" className={`${BTN} mt-8 w-full bg-white text-[#0D2B55] hover:opacity-90`}>Request a demo</a>
+                  <a href="#demo" className={`${BTN} mt-8 w-full bg-white text-[#14145A] hover:opacity-90`}>Request a demo</a>
                 </div>
               </Reveal>
               <Reveal delay={120} className="h-full"><PricingCalculator /></Reveal>
@@ -331,7 +332,7 @@ export default function LandingPage() {
 
         {/* Demo */}
         <section id="demo" className="px-3 sm:px-5 pb-16 scroll-mt-20" aria-labelledby="demo-title">
-          <div className="max-w-6xl mx-auto rounded-[32px] bg-[#0D2B55] px-5 sm:px-10 py-14 lg:py-20 grid lg:grid-cols-[1fr_1.25fr] gap-10 lg:gap-16 items-start">
+          <div className="max-w-6xl mx-auto rounded-[32px] bg-[#14145A] px-5 sm:px-10 py-14 lg:py-20 grid lg:grid-cols-[1fr_1.25fr] gap-10 lg:gap-16 items-start">
             <Reveal className="text-white">
               <h2 id="demo-title" className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-balance leading-[1.1]">See Clarriva running for a school like yours</h2>
               <p className="mt-5 text-white/80 text-lg text-pretty max-w-[40ch]">Tell us a little about your school. We will show you the platform and answer your questions, with no obligation.</p>
@@ -346,7 +347,7 @@ export default function LandingPage() {
 
       <footer className="border-t border-line">
         <div className="max-w-6xl mx-auto px-5 py-8 grid gap-4 sm:grid-cols-3 sm:items-center text-[13px] text-muted">
-          <span className="font-display text-lg font-semibold text-ink">Clarriva</span>
+          <Logo className="h-6 w-auto" />
           <span className="sm:text-center">
             Powered by{' '}
             <a href="https://www.studio8six.com" target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline underline-offset-2 hover:opacity-80">Studio8six</a>

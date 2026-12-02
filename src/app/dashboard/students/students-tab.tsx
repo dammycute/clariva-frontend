@@ -15,7 +15,7 @@ interface State { id: number; name: string; }
 interface LGA { id: number; name: string; }
 
 const COLORS = [
-  { bg: '#E8F0FA', text: '#0D2B55' }, { bg: '#DCFCE7', text: '#1A7A4A' },
+  { bg: '#E8E8FC', text: '#14145A' }, { bg: '#DCFCE7', text: '#1A7A4A' },
   { bg: '#FEF3C7', text: '#D4930A' }, { bg: '#FEE2E2', text: '#B91C1C' },
   { bg: '#F3E8FF', text: '#7C3AED' }, { bg: '#FFE4E6', text: '#9F1234' },
 ];

@@ -7,6 +7,7 @@ import { Sidebar, type NavSection } from '@/components/sidebar';
 import NotificationBell from '@/components/notification-bell';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Walkthrough } from '@/components/walkthrough';
+import { Logo } from '@/components/logo';
 
 const LAST_USER = 'portal-last-user';
 
@@ -82,7 +83,7 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
 
   const header = (
     <div className="hidden lg:block px-5 pt-5 pb-3 border-b border-line">
-      <div className="text-lg font-semibold text-ink leading-tight">Clarriva</div>
+      <Logo className="h-6 w-auto" />
       {schoolName && <div className="text-xs text-muted mt-0.5 truncate">{schoolName}</div>}
     </div>
   );
@@ -113,7 +114,7 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
       <Sidebar sections={nav} header={header} footer={footer} />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-12 bg-surface border-b border-line flex items-center justify-between lg:justify-end px-4 sm:px-6 shrink-0">
-          <span className="lg:hidden text-base font-semibold text-ink">Clarriva</span>
+          <Logo className="lg:hidden h-5 w-auto" />
           {bell && <NotificationBell />}
         </header>
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8">{children}</main>

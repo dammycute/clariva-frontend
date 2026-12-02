@@ -134,7 +134,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
     doc.write(`<!DOCTYPE html><html><head>
       <title>Report Card - ${cardToPrint.student_name}</title>
       <style>
-        body { font-family: Inter, sans-serif; padding: 40px; max-width: 900px; margin: auto; color: #0D2B55; }
+        body { font-family: Inter, sans-serif; padding: 40px; max-width: 900px; margin: auto; color: #14145A; }
         .header { text-align: center; margin-bottom: 24px; }
         .header .title { font-size: 24px; font-weight: bold; letter-spacing: 2px; }
         .header .sub { font-size: 10px; color: #64748B; }
@@ -143,7 +143,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
         .info .label { color: #64748B; }
         .info .value { font-weight: 600; }
         table { width: 100%; font-size: 12px; border-collapse: collapse; margin-bottom: 12px; }
-        th { background: #0D2B55; color: white; text-align: left; padding: 8px 12px; }
+        th { background: #14145A; color: white; text-align: left; padding: 8px 12px; }
         th.center { text-align: center; }
         td { padding: 6px 12px; border-bottom: 1px solid #DDE5F0; }
         td.center { text-align: center; }

@@ -7,6 +7,7 @@ import { Sidebar, type NavSection } from '@/components/sidebar';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { CalendarWarning } from '@/components/calendar-warning';
 import { Walkthrough } from '@/components/walkthrough';
+import { Logo } from '@/components/logo';
 
 const LAST_ADMIN = 'console-last-admin';
 
@@ -57,7 +58,7 @@ export function AdminShell({ nav, children }: { nav: NavSection[]; children: Rea
   const header = (
     <div className="hidden lg:block px-5 pt-5 pb-4 border-b border-line">
       <div className="flex items-center gap-2">
-        <span className="text-lg font-semibold text-ink leading-tight">Clarriva</span>
+        <Logo className="h-6 w-auto" />
         <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-brand-soft text-brand">
           Console
         </span>
