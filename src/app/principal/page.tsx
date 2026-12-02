@@ -6,7 +6,7 @@ import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/
 const AREAS = [
   { label: 'Grade approval', text: 'Review, approve or reject grades teachers have submitted.', href: '/principal/grades' },
   { label: 'Report cards', text: 'Generate termly report cards and release them to guardians.', href: '/principal/reports' },
-  { label: 'CBT exams', text: 'See every computer-based test in the school.', href: '/principal/cbt' },
+  { label: 'Tests & assignments', text: 'See every test and assignment set on screen in the school.', href: '/principal/cbt' },
   { label: 'Timetable', text: 'Manage class schedules and period settings.', href: '/principal/timetable' },
 ];
 

@@ -22,7 +22,7 @@ const NAV: NavSection[] = [
   { section: 'Academics', items: [
     { label: 'Grades', href: '/principal/grades', icon: <FileText {...icon} /> },
     { label: 'Report cards', href: '/principal/reports', icon: <FileSignature {...icon} /> },
-    { label: 'CBT exams', href: '/principal/cbt', icon: <MonitorCheck {...icon} /> },
+    { label: 'Tests & assignments', href: '/principal/cbt', icon: <MonitorCheck {...icon} /> },
   ]},
   { section: 'Finance', items: [
     { label: 'Fees', href: '/principal/fees', icon: <Banknote {...icon} /> },

@@ -38,7 +38,7 @@ export const SETUP_GUIDE: GuideStep[] = [
     why: 'Nobody can sign in without them. Passwords are shown once, so download them when they appear.', who: 'School admin', beforePayment: false },
   { id: 9, title: 'Set up the fees', where: 'Fees', needs: [2, 5], href: '/dashboard/fees',
     why: 'Bills follow the class. Only the bursar changes fees.', who: 'Bursar', beforePayment: false },
-  { id: 10, title: 'Start daily work', where: 'Attendance, Grades, CBT exams', needs: [6, 7], href: '/dashboard/attendance',
+  { id: 10, title: 'Start daily work', where: 'Attendance, Grades, Tests & assignments', needs: [6, 7], href: '/dashboard/attendance',
     why: 'Everything is ready.', who: 'Everyone', beforePayment: false },
 ];
 
