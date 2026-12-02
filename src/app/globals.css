@@ -21,12 +21,12 @@
 
   /* Semantic tokens. New and migrated UI uses these (bg-surface, text-muted, ...);
      the legacy variables above stay until every page is migrated. */
-  --c-page: #F7F9FC;
+  --c-page: #F6F6FC;
   --c-surface: #FFFFFF;
-  --c-surface-2: #F0F4FA;
-  --c-line: #DDE5F0;
+  --c-surface-2: #EEEEF8;
+  --c-line: #DCDCEE;
   --c-ink: #14145A;
-  --c-muted: #64748B;
+  --c-muted: #5A5A82;
   --c-brand: #1619E4;
   --c-brand-ink: #FFFFFF;
   --c-brand-soft: #E8E8FC;
@@ -45,21 +45,21 @@
 /* Dark values. Applied when <html data-theme="dark"> (see lib/theme.ts and the
    Light / Dark / System switch in the portal sidebar). */
 :root[data-theme="dark"] {
-  --c-page: #0B1220;
-  --c-surface: #111A2B;
-  --c-surface-2: #17233A;
-  --c-line: #243247;
-  --c-ink: #E6EDF7;
-  --c-muted: #93A4BC;
+  --c-page: #0C0C26;
+  --c-surface: #14143A;
+  --c-surface-2: #1C1C4A;
+  --c-line: #2C2C5E;
+  --c-ink: #ECECFA;
+  --c-muted: #A3A3CC;
   --c-brand: #8E90FF;
-  --c-brand-ink: #0B1220;
-  --c-brand-soft: #1B1C5C;
+  --c-brand-ink: #0C0C26;
+  --c-brand-soft: #23236B;
   --c-success: #4CC38A;
   --c-warning: #E0A04A;
   --c-danger: #F08A8A;
   --c-danger-soft: #3A1A1D;
   --c-ring: #8E90FF;
-  --c-logo-word: #E6EDF7;
+  --c-logo-word: #ECECFA;
   --c-logo-mark: #8E90FF;
   color-scheme: dark;
 }
@@ -162,7 +162,7 @@ body {
   --c-surface-2: #FBE3D0;
   --c-line: #F0D5BF;
   --c-ink: #14145A;
-  --c-muted: #64748B;
+  --c-muted: #57577A;
   --c-brand: #1619E4;
   --c-brand-ink: #FFFFFF;
   --c-brand-soft: #E8E8FC;
