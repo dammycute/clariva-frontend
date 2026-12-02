@@ -13,7 +13,8 @@ import { BLOCK_SIZE, PRICE_PER_BLOCK, WHATSAPP_DISPLAY, WHATSAPP_LINK, naira, ra
 import { Logo } from '@/components/logo';
 
 export const metadata: Metadata = {
-  title: 'Clarriva: school management for Nigerian secondary schools',
+  title: { absolute: 'Clarriva: school management for Nigerian secondary schools' },
+  alternates: { canonical: '/' },
   description:
     'Student records, attendance, results, fees and computer-based tests in one platform. Exams keep working when the internet drops.',
   openGraph: {

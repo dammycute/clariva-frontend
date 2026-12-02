@@ -24,6 +24,15 @@ describe('public routes', () => {
     expect(res.headers.get('location')).toBeNull();
   });
 
+  it('lets search engines read robots, sitemap, manifest and share images', async () => {
+    const { NextRequest } = await import('next/server');
+    const { middleware } = await import('@/middleware');
+    for (const path of ['/robots.txt', '/sitemap.xml', '/manifest.webmanifest', '/apple-icon', '/twitter-image', '/opengraph-image']) {
+      const res = await middleware(new NextRequest(`http://localhost${path}`));
+      expect(res.headers.get('location'), path).toBeNull();
+    }
+  });
+
   it('still redirects signed-out users away from the guardian dashboard', async () => {
     const { NextRequest } = await import('next/server');
     const { middleware } = await import('@/middleware');
