@@ -11,6 +11,7 @@ import { TextField } from '@/components/ui/text-field';
 import { SummaryStrip, Stat, Panel } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
 import { PublishCheckDialog } from '@/components/cbt/publish-check';
+import { useAsk } from '@/components/ask';
 
 interface Question {
   id: string; exam: string; body: string; question_type: string;
@@ -34,6 +35,7 @@ const EMPTY_Q = {
 
 /** Build, upload and check the questions of one exam, then publish it. */
 export function ExamEditor({ base }: { base: string }) {
+  const { confirm } = useAsk();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -87,7 +89,7 @@ export function ExamEditor({ base }: { base: string }) {
 
   // ---- exam actions ----
   async function changeStatus(status: string, confirmText?: string) {
-    if (confirmText && !confirm(confirmText)) return;
+    if (confirmText && !(await confirm({ title: 'Are you sure?', message: confirmText, confirmLabel: 'Yes, continue', tone: 'brand' }))) return;
     setBusy(true);
     try {
       await api.exams.update(id, { status } as never);
@@ -98,7 +100,7 @@ export function ExamEditor({ base }: { base: string }) {
   }
 
   async function closeNow() {
-    if (!confirm('Close this exam now? Anyone still sitting it will be submitted with the answers saved so far.')) return;
+    if (!(await confirm({ title: 'Close this exam now?', message: 'Anyone still sitting it will be submitted with the answers saved so far.', confirmLabel: 'Close exam' }))) return;
     setBusy(true);
     try {
       const res = await api.exams.close(id);
@@ -186,7 +188,7 @@ export function ExamEditor({ base }: { base: string }) {
     finally { setSaving(false); }
   }
   async function deleteQ(qId: string) {
-    if (!confirm('Delete this question?')) return;
+    if (!(await confirm({ title: 'Delete this question?', message: 'It is removed from the exam.', confirmLabel: 'Delete' }))) return;
     try { await api.questions.delete(qId); await load(); } catch { /* shown */ }
   }
 

@@ -7,6 +7,7 @@ import { downloadCsv } from '@/lib/csv';
 import { markHandedOut, printSlips, slipsCsv, type Slip } from '@/lib/slips';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/load-error';
+import { useAsk } from '@/components/ask';
 
 interface Cls { id: string; name: string }
 interface Pupil { id: string; first_name: string; last_name: string; admission_no: string | null; has_account: boolean }
@@ -17,6 +18,7 @@ interface Pupil { id: string; first_name: string; last_name: string; admission_n
  * made, so this page keeps them in the browser only until it is closed.
  */
 export default function HandoutTab() {
+  const { confirm } = useAsk();
   const [classes, setClasses] = useState<Cls[]>([]);
   const [classId, setClassId] = useState('');
   const [pupils, setPupils] = useState<Pupil[]>([]);
@@ -74,8 +76,8 @@ export default function HandoutTab() {
     () => request<{ created: Slip[] }>('POST', '/students/bulk_create_accounts/', { class_id: classId }),
     r => { remember(r.created); toast(r.created.length ? `${r.created.length} logins made.` : 'Everyone in this class already has a login.'); });
 
-  const renewAll = () => {
-    if (!window.confirm(`Make new passwords for every student in ${className}, and their parents? The old passwords stop working at once and everyone is signed out.`)) return;
+  const renewAll = async () => {
+    if (!(await confirm({ title: `Make new passwords for ${className}?`, message: 'Every student in the class and their parents get a new password. The old passwords stop working at once and everyone is signed out.', confirmLabel: 'Make new passwords' }))) return;
     void run(() => request<{ school_code: string; logins: Slip[] }>('POST', '/students/regenerate_logins/', { class_id: classId, include_parents: true }),
       r => { if (r.school_code) setSchoolCode(r.school_code); remember(r.logins); toast.success(`New passwords for ${r.logins.length} students.`); });
   };

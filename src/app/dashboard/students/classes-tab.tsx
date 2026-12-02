@@ -10,6 +10,7 @@ import { useLevels } from '@/lib/use-levels';
 import { ClassBuilder } from '@/components/class-builder';
 import { useSchoolTerm } from '@/lib/use-school-term';
 import { UserPlus, KeyRound, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
+import { useAsk } from '@/components/ask';
 
 interface Class { id: string; name: string; year_group: string | null; arm: string | null; form_teacher: string | null; form_teacher_name: string | null; academic_year: string | null; }
 interface StaffMember { id: string; user_id: string; full_name: string; role: string; }
@@ -17,6 +18,7 @@ interface StaffMember { id: string; user_id: string; full_name: string; role: st
 const ARMS = ['A', 'B', 'C', 'D'];
 
 export default function ClassesTab() {
+  const { confirm: ask } = useAsk();
   const levels = useLevels();
   const schoolTerm = useSchoolTerm();
   const [classes, setClasses] = useState<Class[]>([]);
@@ -178,7 +180,7 @@ export default function ClassesTab() {
                       </button>
                       <button disabled={renewing === c.id} aria-label={`New passwords for ${c.name}`} title="Make new passwords for everyone in this class"
                         onClick={async () => {
-                          if (!window.confirm(`Make new passwords for every student in ${c.name}, and their parents? The old passwords stop working at once, and everyone is signed out.`)) return;
+                          if (!(await ask({ title: `Make new passwords for ${c.name}?`, message: 'Every student in the class and their parents get a new password. The old passwords stop working at once and everyone is signed out.', confirmLabel: 'Make new passwords' }))) return;
                           setRenewing(c.id);
                           try {
                             const data = await request<{ school_code: string; logins: { name: string; admission_no: string; email: string; password: string; parent_password: string }[] }>(

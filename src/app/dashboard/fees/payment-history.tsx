@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { feePayments, newRequestKey, type FeePayment } from '@/lib/fee-payments';
 import { generateReceiptPDF, receiptNumber, type ReceiptData } from '@/lib/receipt';
+import { useAsk } from '@/components/ask';
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -18,6 +19,7 @@ export function PaymentHistory({
   version: string;
   onChanged: () => void;
 }) {
+  const { prompt } = useAsk();
   const [rows, setRows] = useState<FeePayment[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -48,7 +50,7 @@ export function PaymentHistory({
 
   async function reverse(payment: FeePayment) {
     if (busy) return;
-    const reason = window.prompt(`Reverse the payment of ₦${Number(payment.amount).toLocaleString()}? Say why:`)?.trim();
+    const reason = await prompt({ title: `Reverse the payment of ₦${Number(payment.amount).toLocaleString()}?`, message: 'The payment stays in the list and is marked as reversed.', label: 'Why is it being reversed?', confirmLabel: 'Reverse payment' });
     if (!reason) return;
     setBusy(payment.id);
     try {

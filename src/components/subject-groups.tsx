@@ -6,6 +6,7 @@ import { api, type SubjectGroup } from '@/lib/api';
 import { useLevels } from '@/lib/use-levels';
 import { useSchoolTerm } from '@/lib/use-school-term';
 import { LoadError } from '@/components/load-error';
+import { useAsk } from '@/components/ask';
 
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Cls { id: string; name: string; year_group: string | null; }
@@ -15,6 +16,7 @@ interface Cls { id: string; name: string; year_group: string | null; }
  * does nothing until you give it to a class: then its subjects are ticked for those students.
  */
 export function SubjectGroups() {
+  const { confirm } = useAsk();
   const { names, ready, failed: levelsFailed, retry: retryLevels } = useLevels();
   const { academicYear } = useSchoolTerm();
   const [level, setLevel] = useState('');
@@ -79,8 +81,8 @@ export function SubjectGroups() {
                 <p className="text-sm font-semibold text-ink">{g.name}</p>
                 <p className="text-xs text-muted">{g.subjects.map(subjectName).join(', ') || 'No subjects'}</p>
               </div>
-              <button disabled={busy} onClick={() => {
-                if (window.confirm(`Delete the group ${g.name}? Subjects already ticked for students stay ticked.`)) {
+              <button disabled={busy} onClick={async () => {
+                if (await confirm({ title: `Delete the group ${g.name}?`, message: 'Subjects already ticked for students stay ticked.', confirmLabel: 'Delete' })) {
                   void run(() => api.subjectGroups.delete(g.id), `${g.name} deleted`);
                 }
               }} className="text-xs text-danger hover:underline">Delete</button>
@@ -93,9 +95,9 @@ export function SubjectGroups() {
                 {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <button disabled={busy || !target[g.id] || !academicYear}
-                onClick={() => {
+                onClick={async () => {
                   const cls = classes.find(c => c.id === target[g.id]);
-                  if (!cls || !window.confirm(`Tick the ${g.name} subjects for every active student in ${cls.name} for ${academicYear}?`)) return;
+                  if (!cls || !(await confirm({ title: `Give ${g.name} to ${cls.name}?`, message: `Tick the ${g.name} subjects for every active student in ${cls.name} for ${academicYear}.`, confirmLabel: 'Give to class', tone: 'brand' }))) return;
                   void run(async () => {
                     const r = await api.subjectGroups.apply(g.id, { class_id: cls.id, academic_year: academicYear });
                     toast(`${r.subjects_added} subject${r.subjects_added === 1 ? '' : 's'} ticked for ${r.students} students`);

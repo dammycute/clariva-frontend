@@ -13,6 +13,7 @@ import {
   PLANS, TERMS, TONE_CLASS, dateTime, naira, shortDate, trialState, type AdminSchool,
 } from '@/lib/admin';
 import type { Analytics } from '@/types/school';
+import { useAsk } from '@/components/ask';
 
 type Person = {
   id: string; first_name: string; last_name: string; email: string;
@@ -48,6 +49,7 @@ const fieldClass = 'w-full px-3 py-2.5 rounded border border-line bg-surface tex
 const labelClass = 'block text-xs font-semibold text-muted mb-1';
 
 export default function ConsoleSchoolDetail() {
+  const { confirm } = useAsk();
   const params = useParams<{ id: string }>();
   const id = params.id;
 
@@ -148,7 +150,7 @@ export default function ConsoleSchoolDetail() {
   async function toggleStatus() {
     if (!school) return;
     const next = school.status === 'suspended' ? 'active' : 'suspended';
-    if (next === 'suspended' && !window.confirm(`Suspend ${school.name}? Everyone at the school loses access immediately.`)) return;
+    if (next === 'suspended' && !(await confirm({ title: `Suspend ${school.name}?`, message: 'Everyone at the school loses access immediately.', confirmLabel: 'Suspend' }))) return;
     setBusy('status');
     setMessage('');
     setIsError(false);

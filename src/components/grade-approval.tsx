@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { request } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { useAsk } from '@/components/ask';
 
 export interface GradeStatus { results_status?: string }
 
@@ -17,6 +18,7 @@ export function GradeApproval({
   grades: GradeStatus[];
   onDone: () => void;
 }) {
+  const { confirm } = useAsk();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const count = (status: string) => grades.filter(g => (g.results_status || 'draft') === status).length;
@@ -57,8 +59,8 @@ export function GradeApproval({
         )}
         {submitted > 0 && (
           <Button disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Approve ${submitted} mark(s)? Students will see them, and they can no longer be edited.`)) {
+            onClick={async () => {
+              if (await confirm({ title: `Approve ${submitted} mark(s)?`, message: 'Students will see them, and they can no longer be edited.', confirmLabel: 'Approve', tone: 'brand' })) {
                 void run('approve_class', d => `Approved ${d.approved}.`);
               }
             }}>

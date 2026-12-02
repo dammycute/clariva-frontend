@@ -5,6 +5,7 @@ import { request } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { TextField } from '@/components/ui/text-field';
+import { useAsk } from '@/components/ask';
 
 /**
  * For the platform admin: a school owner is locked out, so give them a one-time password.
@@ -12,6 +13,7 @@ import { TextField } from '@/components/ui/text-field';
  * The password is shown once, in a box that an outside tap does not close.
  */
 export function ResetOwnerPassword({ schoolId, adminEmails }: { schoolId: string; adminEmails: string[] }) {
+  const { confirm } = useAsk();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export function ResetOwnerPassword({ schoolId, adminEmails }: { schoolId: string
   async function reset(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!window.confirm(`Reset the password for ${email.trim()}? Their current sign-ins will stop working.`)) return;
+    if (!(await confirm({ title: `Reset the password for ${email.trim()}?`, message: 'Their current sign-ins will stop working.', confirmLabel: 'Reset password' }))) return;
     setBusy(true); setError('');
     try {
       setResult(await request<{ email: string; password: string }>(

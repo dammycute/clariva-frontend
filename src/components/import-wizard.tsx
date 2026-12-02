@@ -7,6 +7,7 @@ import { markHandedOut, printSlips, slipsCsv } from '@/lib/slips';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { LoadError } from '@/components/load-error';
+import { useAsk } from '@/components/ask';
 
 type Kind = 'students' | 'staff';
 interface FieldInfo { key: string; label: string; help: string; also_called: string[] }
@@ -105,6 +106,7 @@ function Instructions({ kind, fields, limits }: { kind: Kind; fields: FieldInfo[
 }
 
 export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: Kind; defaultClassId?: string; onClose: () => void; onDone?: () => void }) {
+  const { confirm } = useAsk();
   const [step, setStep] = useState<Step>('start');
   const [fields, setFields] = useState<FieldInfo[]>([]);
   const [limits, setLimits] = useState({ rows: 2000, mb: 5 });
@@ -221,17 +223,17 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
   }
 
   async function undo() {
-    if (!window.confirm('Undo this import? The people it made are removed, unless they already have marks, attendance or payments. Classes it made are removed if they are empty.')) return;
+    if (!(await confirm({ title: 'Undo this import?', message: 'The people it made are removed, unless they already have marks, attendance or payments. Classes it made are removed if they are empty.', confirmLabel: 'Undo import' }))) return;
     const r = await guarded(() => request<{ removed: number; kept: string[]; classes_removed: number }>('POST', `/imports/${recordId}/undo/`, {}));
     if (r) { setUndone(`${r.removed} removed.${r.kept.length ? ` Kept because they already have records: ${r.kept.join(', ')}.` : ''}`); onDone?.(); }
   }
 
-  function leave() {
+  async function leave() {
     if (step === 'saving' && busy) return;
     if (step === 'done' && made.length > 0 && !handedOut && !undone) {
-      if (!window.confirm('You have not downloaded or printed the sign-in details. They cannot be shown again (you can make new ones). Close anyway?')) return;
+      if (!(await confirm({ title: 'Close without saving the sign-in details?', message: 'You have not downloaded or printed them. They cannot be shown again (you can make new ones).', confirmLabel: 'Close anyway' }))) return;
     } else if (step === 'review' || step === 'columns') {
-      if (!window.confirm('Leave? Your choices are kept, and you can continue this import later.')) return;
+      if (!(await confirm({ title: 'Leave this import?', message: 'Your choices are kept, and you can continue this import later.', confirmLabel: 'Leave', tone: 'brand' }))) return;
     }
     onClose();
   }
