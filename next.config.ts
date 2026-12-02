@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   async headers() {
     const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
     return [
+      // Any host that is not the real site (test.clarriva.com, a school's own address) is never listed.
+      { source: '/:path*', has: [{ type: 'host', value: '(?!(www\\.)?clarriva\\.com$).*' }], headers: noindex },
       // Signed-in and token pages are never listed in search.
       ...PAGES.flatMap(p => [{ source: p, headers: noindex }, { source: `${p}/:path*`, headers: noindex }]),
       // The set-password link must never leak as a referrer.
