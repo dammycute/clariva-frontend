@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { api, auth, ApiError } from '@/lib/api';
+import { api, auth, ApiError, PROFILE_CHANGED } from '@/lib/api';
 import { Sidebar, type NavSection } from '@/components/sidebar';
 import NotificationBell from '@/components/notification-bell';
 import { ThemeSwitch } from '@/components/theme-switch';
@@ -78,6 +78,18 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
     // allowRoles is a static array from the layout; run once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  // The name under the menu follows a change made on any page, not only a reload.
+  useEffect(() => {
+    const refresh = () => {
+      auth.me().then(user => {
+        try { localStorage.setItem(LAST_USER, JSON.stringify(user)); } catch { /* optional */ }
+        setUserName(`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email);
+      }).catch(() => { /* the old name stays */ });
+    };
+    window.addEventListener(PROFILE_CHANGED, refresh);
+    return () => window.removeEventListener(PROFILE_CHANGED, refresh);
+  }, []);
 
   if (!ready) return <ShellSkeleton />;
 

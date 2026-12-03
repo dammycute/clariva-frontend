@@ -182,9 +182,19 @@ function handleBillingBlock(path: string) {
 }
 
 /** Sends one request: renews an expired sign-in, shows the error and throws when it fails. */
+/** Sent on `window` after a change to staff or to one's own account, so the sidebar can show the new name. */
+export const PROFILE_CHANGED = 'clarriva:profile-changed';
+
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const end = activity.begin(method, path);      // the shared working box counts this request
-  try { return await sendNow(method, path, body); } finally { end(); }
+  try {
+    const res = await sendNow(method, path, body);
+    // A change to a person (staff, or one's own account) may be the name shown in the sidebar.
+    if (method !== 'GET' && /^\/(staff|auth\/me)\//.test(path) && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(PROFILE_CHANGED));
+    }
+    return res;
+  } finally { end(); }
 }
 
 async function sendNow(method: string, path: string, body?: unknown): Promise<Response> {

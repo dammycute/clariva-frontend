@@ -100,7 +100,19 @@ describe('reading and matching', () => {
   it('asks for a file or pasted rows first', async () => {
     render(<ImportWizard kind="students" onClose={vi.fn()} />);
     fireEvent.click(await screen.findByText('Read my file'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a file, or paste the rows.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a file, paste a Google Sheets link, or paste the rows.');
+  });
+
+  it('reads a Google Sheets link the same way as a file', async () => {
+    route();
+    render(<ImportWizard kind="students" onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Or paste a Google Sheets link'), { target: { value: 'https://docs.google.com/spreadsheets/d/abc123/edit' } });
+    fireEvent.click(screen.getByText('Read my file'));
+    await screen.findByLabelText('What is the column "Name"?');
+    const post = request.mock.calls.find(c => c[0] === 'POST' && c[1] === '/imports/');
+    const body = post?.[2] as FormData;
+    expect(body.get('sheet_url')).toBe('https://docs.google.com/spreadsheets/d/abc123/edit');
+    expect(body.get('file')).toBeNull();
   });
 
   it('shows our guess for each column with the examples, and the person can change it', async () => {
