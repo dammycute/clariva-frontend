@@ -64,7 +64,7 @@ export default function DashboardHome() {
 
         // The recent-students list is locked before payment; the figures above still show.
         try {
-          const s = await api.students.list({ status: 'active' });
+          const s = await api.students.firstPage(5, { status: 'active' });
           setRecentStudents((Array.isArray(s) ? s as Student[] : []).slice(0, 5));
         } catch { setRecentStudents([]); }
       } catch (err) {

@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { clearAllAttempts } from '@/lib/exam-store';
+import { activity } from '@/lib/activity';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
@@ -182,6 +183,11 @@ function handleBillingBlock(path: string) {
 
 /** Sends one request: renews an expired sign-in, shows the error and throws when it fails. */
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const end = activity.begin(method, path);      // the shared working box counts this request
+  try { return await sendNow(method, path, body); } finally { end(); }
+}
+
+async function sendNow(method: string, path: string, body?: unknown): Promise<Response> {
   const isFormData = body instanceof FormData;
   const headers: Record<string, string> = {};
   if (!isFormData) headers['Content-Type'] = 'application/json';
@@ -375,15 +381,35 @@ function createApi<T = unknown>(basePath: string) {
   return {
     // The server sends results in pages. Read every page so lists are never cut off at the first one.
     list: async (params?: Record<string, string>) => {
-      const all: T[] = [];
-      for (let page = 1; page <= 100; page++) {
-        const qs = '?' + new URLSearchParams({ page_size: '500', ...params, page: String(page) }).toString();
-        const data = await request<unknown>('GET', `${basePath}${qs}`);
+      const get = (page: number) => request<unknown>(
+        'GET', `${basePath}?${new URLSearchParams({ page_size: '500', ...params, page: String(page) })}`);
+      const nextOf = (data: unknown) => (data && typeof data === 'object' ? (data as { next?: string | null }).next : null);
+      const first = await get(1);
+      const all: T[] = unwrap<T>(first);
+      if (!nextOf(first)) return all;
+      // The first page says how many rows there are, so the other pages are asked for together, not one after another.
+      const count = (first as { count?: number }).count;
+      const pages = typeof count === 'number' && all.length > 0 ? Math.min(100, Math.ceil(count / all.length)) : 0;
+      if (pages > 1) {
+        const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => get(i + 2)));
+        for (const data of rest) all.push(...unwrap<T>(data));
+        return all;
+      }
+      for (let page = 2; page <= 100; page++) {          // no count: follow the pages one by one
+        const data = await get(page);
         all.push(...unwrap<T>(data));
-        const next = data && typeof data === 'object' ? (data as { next?: string | null }).next : null;
-        if (!next) break;
+        if (!nextOf(data)) break;
       }
       return all;
+    },
+    /** Only the first rows, one request. For a "recent" list, not the whole collection. */
+    firstPage: async (size: number, params?: Record<string, string>) =>
+      unwrap<T>(await request<unknown>('GET', `${basePath}?${new URLSearchParams({ ...params, page_size: String(size), page: '1' })}`)),
+    /** How many rows match, without loading them. */
+    count: async (params?: Record<string, string>) => {
+      const data = await request<unknown>('GET', `${basePath}?${new URLSearchParams({ ...params, page_size: '1', page: '1' })}`);
+      const count = data && typeof data === 'object' ? (data as { count?: number }).count : undefined;
+      return typeof count === 'number' ? count : unwrap<T>(data).length;
     },
     get: (pk: number | string) => request<T>('GET', id(`${pk}`)),
     create: (data: Partial<T>) => request<T>('POST', basePath, data),

@@ -5,6 +5,7 @@ import "./globals.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_URL } from "@/lib/seo";
 import { AskProvider } from "@/components/ask";
+import { ActivityOverlay } from "@/components/activity-overlay";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -58,6 +59,7 @@ export default function RootLayout({
       </head>
       <body className={`${geist.variable} ${fraunces.variable} antialiased`} suppressHydrationWarning>
         <AskProvider>{children}</AskProvider>
+        <ActivityOverlay />
         <Toaster position="top-right" toastOptions={{ duration: 5000, style: { fontSize: '14px', maxWidth: '420px' } }} />
       </body>
     </html>
