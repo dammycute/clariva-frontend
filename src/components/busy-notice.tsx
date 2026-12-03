@@ -1,7 +1,11 @@
 'use client';
 
+import { useEffect } from 'react';
+import { activity } from '@/lib/activity';
+
 /** A box over the page while something slow runs, so the person knows it is working and does not click twice. */
 export function BusyNotice({ show, title, children }: { show: boolean; title: string; children?: React.ReactNode }) {
+  useEffect(() => (show ? activity.cover() : undefined), [show]);   // the shared box steps aside
   if (!show) return null;
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" role="status" aria-live="polite">

@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { clearAllAttempts } from '@/lib/exam-store';
+import { activity } from '@/lib/activity';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
@@ -182,6 +183,11 @@ function handleBillingBlock(path: string) {
 
 /** Sends one request: renews an expired sign-in, shows the error and throws when it fails. */
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const end = activity.begin(method, path);      // the shared working box counts this request
+  try { return await sendNow(method, path, body); } finally { end(); }
+}
+
+async function sendNow(method: string, path: string, body?: unknown): Promise<Response> {
   const isFormData = body instanceof FormData;
   const headers: Record<string, string> = {};
   if (!isFormData) headers['Content-Type'] = 'application/json';
