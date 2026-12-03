@@ -35,7 +35,7 @@ export function SlipsModal({ kind = 'students', slips, schoolCode, fileName, onP
         <ul className="divide-y divide-line border-t border-line overflow-y-auto text-xs">
           {slips.map((s, i) => (
             <li key={`${s.admission_no ?? s.email ?? s.name}-${i}`} className="px-5 py-2">
-              <p className="font-semibold text-ink">{s.name}{s.admission_no ? ` · ${s.admission_no}` : ''}{s.email ? ` · ${s.email}` : ''}</p>
+              <p className="font-semibold text-ink">{s.name}{s.admission_no ? ` · ${s.admission_no}` : ''}{kind === 'staff' && s.email ? ` · ${s.email}` : ''}</p>
               {s.password && <p className="text-muted">{kind === 'students' ? 'Student' : 'Password'}: <span className="font-mono text-ink">{s.password}</span></p>}
               {s.parent_password && <p className="text-muted">Parent: <span className="font-mono text-ink">{s.parent_password}</span></p>}
             </li>
