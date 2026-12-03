@@ -1,5 +1,6 @@
 'use client';
 import { useGrading } from '@/lib/use-grading';
+import { CountsPanel } from '@/components/cbt/counts-panel';
 import { useState, useEffect } from 'react';
 import { api, auth, request } from '@/lib/api';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
@@ -54,6 +55,7 @@ export default function TeacherGradesPage() {
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);   // bumped when the CBT choices change the scores
 
   const selectedYearGroup = classes.find(c => String(c.id) === selectedClass)?.year_group || null;
   const { grading: cfg0, failed: gradingFailed, retry: retryGrading } = useGrading(selectedYearGroup);
@@ -121,7 +123,7 @@ export default function TeacherGradesPage() {
       });
       setGrades(map);
     })();
-  }, [selectedClass, selectedSubject, term, academicYear]);
+  }, [selectedClass, selectedSubject, term, academicYear, reloadKey]);
 
   async function saveAll(): Promise<boolean> {
     if (problems.length > 0) {
@@ -249,6 +251,11 @@ export default function TeacherGradesPage() {
             <span key={comp.key}>{comp.label}: <strong className="text-ink">/{comp.max}</strong></span>
           ))}
         </div>
+      )}
+
+      {selectedClass && selectedSubject && components.length > 0 && (
+        <CountsPanel classId={selectedClass} subjectId={selectedSubject} term={term} academicYear={academicYear}
+          parts={components} onChanged={() => setReloadKey(k => k + 1)} />
       )}
 
       {isFormTeacher && (

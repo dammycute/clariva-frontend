@@ -7,6 +7,8 @@ import { api, auth } from '@/lib/api';
 import { GradeApproval } from '@/components/grade-approval';
 import { saveClassGrades, type GradeSaveRow } from '@/lib/grade-save';
 import { useSchoolTerm } from '@/lib/use-school-term';
+import Link from 'next/link';
+import { CountsPanel } from '@/components/cbt/counts-panel';
 
 const MARK_KEYS = ['ca1', 'ca2', 'assignment', 'exam'] as const;
 
@@ -200,6 +202,12 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
         </select>
         <input value={academicYear} onChange={e => setAcademicYear(e.target.value)} aria-label="Academic year"
           className="text-sm border border-line rounded px-3 py-2 bg-surface text-ink outline-none w-[130px]" />
+        {auth.getRole() === 'school_admin' && (
+          <Link href="/dashboard/grades?tab=settings"
+            className="text-sm px-4 py-2 rounded border border-line text-ink hover:bg-surface-2">
+            Edit grading system
+          </Link>
+        )}
         {selectedSubject && (
           <button onClick={handleSave} disabled={saving || classStudents.length === 0}
             className="text-sm px-4 py-2 rounded bg-brand text-brand-ink hover:opacity-90 disabled:opacity-50">
@@ -215,6 +223,12 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
             && g.academic_year === academicYear && classStudents.some(s => s.id === g.student))}
           onDone={() => { api.grades.list().then(d => setExistingGrades(d as Grade[])).catch(() => {}); }}
         />
+      )}
+
+      {selectedSubject && activeComponents.length > 0 && (
+        <CountsPanel classId={selectedClass} subjectId={selectedSubject} term={term} academicYear={academicYear}
+          parts={activeComponents}
+          onChanged={() => { api.grades.list().then(d => setExistingGrades(d as Grade[])).catch(() => {}); }} />
       )}
 
       {message && (

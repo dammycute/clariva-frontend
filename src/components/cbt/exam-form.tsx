@@ -17,7 +17,7 @@ interface Cls { id: string; name: string; year_group: string | null }
  * says which), the assignment and the exam have one slot each, and practice counts towards nothing.
  */
 export const KINDS = [
-  { id: 'assignment', name: 'Assignment', about: 'Work set to be done and handed in on screen.', components: ['assignment'] },
+  { id: 'assignment', name: 'Assignment', about: 'Work set to be done and handed in on screen. You can set several; they are averaged.', components: ['assignment'] },
   { id: 'test', name: 'Test', about: 'A test in class time. You choose whether it is Test 1 or Test 2.', components: ['ca1', 'ca2'] },
   { id: 'exam', name: 'Exam', about: 'The end-of-term exam, taken on screen.', components: ['exam'] },
   { id: 'practice', name: 'Practice', about: 'Students can practise. No marks go to the grade book.', components: [''] },
@@ -205,7 +205,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
             </div>
             {kindOf(form.component)?.components.length === 2 && (
               <div role="radiogroup" aria-label="Which test" className="mt-4">
-                <p className="text-sm font-medium text-ink mb-1.5">Which test is it?</p>
+                <p className="text-sm font-medium text-ink mb-1.5">Which part of the grade does it count towards?</p>
                 <div className="flex flex-wrap gap-2">
                   {kindOf(form.component)!.components.map(c => (
                     <label key={c} className={`flex items-center gap-2 px-3 min-h-9 rounded border text-sm cursor-pointer ${
@@ -215,7 +215,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
                     </label>
                   ))}
                 </div>
-                <p className="text-[13px] text-muted mt-1.5">Counts towards the grade book. You can set a test for as many subjects and classes as you need.</p>
+                <p className="text-[13px] text-muted mt-1.5">Set as many tests as you like. Tests on the same part are averaged, and you can change this later in the grade book.</p>
               </div>
             )}
           </fieldset>

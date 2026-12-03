@@ -9,6 +9,7 @@ const gradesList = vi.fn();
 const request = vi.fn();
 const school = { current_term: '2nd Term', current_academic_year: '2026/2027' };
 
+vi.mock('@/components/cbt/counts-panel', () => ({ CountsPanel: () => null }));  // its own tests are in counts-panel.test.tsx
 vi.mock('@/lib/api', () => ({
   api: {
     schools: { get: () => Promise.resolve(school) },
