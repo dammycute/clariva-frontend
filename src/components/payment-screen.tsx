@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { api, auth } from '@/lib/api';
-import { billing, naira, placesForBlocks, rememberPaymentError, type BillingStatus } from '@/lib/billing';
+import { billing, blockedReason, naira, placesForBlocks, rememberPaymentError, type BillingStatus } from '@/lib/billing';
 import { skipPayment, forgetSkip } from '@/lib/payment-gate';
 import { useStartPayment } from '@/lib/use-start-payment';
 import { Button } from '@/components/ui/button';
@@ -107,7 +107,7 @@ export function PaymentScreen() {
 
       {!status.can_pay && (
         <p role="status" className="text-sm text-warning bg-warning/10 border border-warning/30 rounded px-3 py-2 mb-4">
-          {status.blocked_reason || 'Payment is not open yet. Please try again later.'}
+          {blockedReason(status) || 'Payment is not open yet. Please try again later.'}
         </p>
       )}
       {problem && <p role="alert" className="text-sm text-danger mb-4">{problem}</p>}
@@ -123,7 +123,7 @@ export function PaymentScreen() {
         </p>
         <button type="button" onClick={signOut} className="block w-full text-center text-sm text-muted hover:text-ink underline">Sign out</button>
       </div>
-      {guide && <SetupGuide unpaid canPay={status.can_pay} payBlockedReason={status.blocked_reason} onPay={() => { setGuide(false); void pay(); }} onClose={() => setGuide(false)} />}
+      {guide && <SetupGuide unpaid canPay={status.can_pay} payBlockedReason={blockedReason(status)} onPay={() => { setGuide(false); void pay(); }} onClose={() => setGuide(false)} />}
     </Frame>
   );
 }

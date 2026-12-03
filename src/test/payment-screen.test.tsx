@@ -70,10 +70,19 @@ describe('payment screen', () => {
   });
 
   it('says why when payment is not open, and never leaves a dead Pay button', async () => {
-    status = { ...base, can_pay: false, blocked_reason: 'Payment opens on 5 January.' };
+    status = { ...base, can_pay: false, blocked_reason: 'window_closed', payment_opens_on: '2027-01-05' };
     render(<PaymentScreen />);
-    expect(await screen.findByText('Payment opens on 5 January.')).toBeInTheDocument();
+    expect(await screen.findByText(/Payment for the next term opens on/)).toBeInTheDocument();
+    expect(screen.queryByText('window_closed')).toBeNull();                      // never the server's code word
     expect(screen.getByText('Pay for this term').closest('button')).toBeDisabled();
+    expect(screen.getByText('Skip for now').closest('button')).not.toBeDisabled();
+  });
+
+  it('says in words when the state term dates are missing, so sign-up does not end on a code', async () => {
+    status = { ...base, can_pay: false, blocked_reason: 'missing_calendar' };
+    render(<PaymentScreen />);
+    expect(await screen.findByText(/term dates are not published yet/)).toBeInTheDocument();
+    expect(screen.queryByText('missing_calendar')).toBeNull();
     expect(screen.getByText('Skip for now').closest('button')).not.toBeDisabled();
   });
 

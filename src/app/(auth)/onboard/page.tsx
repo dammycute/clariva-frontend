@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useId } from 'react';
+import { guessSessionAndTerm, sessionChoices } from '@/lib/session-guess';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -123,6 +124,8 @@ export default function OnboardPage() {
     schoolName: '', address: '', lga: '', state: '', schoolType: '',
     proprietorName: '', proprietorPhone: '', proprietorEmail: '',
     subdomain: '', students: '',
+    // The session and term the school is in today. Payment looks up the term dates from these.
+    session: guessSessionAndTerm().session, term: guessSessionAndTerm().term as string,
   });
   const [states, setStates] = useState<{ id: number; name: string }[]>([]);
   const [lgas, setLgas] = useState<{ id: number; name: string }[]>([]);
@@ -227,6 +230,8 @@ export default function OnboardPage() {
         school_state: form.state || '',
         school_lga: form.lga || '',
         school_students: Number(form.students),
+        school_session: form.session,
+        school_term: form.term,
       });
 
       setSuccess({ portalUrl: `https://${form.subdomain}.clarriva.com` });
@@ -379,6 +384,24 @@ export default function OnboardPage() {
             </div>
             {fieldErrors.schoolType && <p className="text-[13px] text-danger mt-1.5">{fieldErrors.schoolType}</p>}
           </fieldset>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="school-session" className="block text-sm font-medium text-ink mb-1.5">Session</label>
+              <select id="school-session" value={form.session} onChange={e => setField('session', e.target.value)}
+                className="w-full h-11 px-3 rounded border border-line text-sm outline-none bg-surface focus:border-brand">
+                {sessionChoices().map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="school-term" className="block text-sm font-medium text-ink mb-1.5">Term now</label>
+              <select id="school-term" value={form.term} onChange={e => setField('term', e.target.value)}
+                className="w-full h-11 px-3 rounded border border-line text-sm outline-none bg-surface focus:border-brand">
+                {['1st Term', '2nd Term', '3rd Term'].map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+          <p className="text-[13px] text-muted -mt-2">The session and term your school is in now. You can change them later in settings.</p>
 
           <TextField id="school-students" label="How many students does your school have?" type="number"
             min={1} inputMode="numeric" value={form.students}
