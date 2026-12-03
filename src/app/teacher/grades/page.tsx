@@ -1,5 +1,6 @@
 'use client';
 import { useGrading } from '@/lib/use-grading';
+import { SubjectSplit } from '@/components/subject-split';
 import { CountsPanel } from '@/components/cbt/counts-panel';
 import { useState, useEffect } from 'react';
 import { api, auth, request } from '@/lib/api';
@@ -58,7 +59,7 @@ export default function TeacherGradesPage() {
   const [reloadKey, setReloadKey] = useState(0);   // bumped when the CBT choices change the scores
 
   const selectedYearGroup = classes.find(c => String(c.id) === selectedClass)?.year_group || null;
-  const { grading: cfg0, failed: gradingFailed, retry: retryGrading } = useGrading(selectedYearGroup);
+  const { grading: cfg0, failed: gradingFailed, retry: retryGrading } = useGrading(selectedYearGroup, selectedSubject || null);
   const cfg: GradeConfig = cfg0 ?? { components: [] };
   const components = (cfg.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
@@ -250,6 +251,7 @@ export default function TeacherGradesPage() {
           {components.map(comp => (
             <span key={comp.key}>{comp.label}: <strong className="text-ink">/{comp.max}</strong></span>
           ))}
+          {cfg0 && selectedSubject && <SubjectSplit subjectId={selectedSubject} scale={cfg0} onChanged={retryGrading} />}
         </div>
       )}
 
