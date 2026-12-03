@@ -20,8 +20,15 @@ interface Analysis {
 }
 interface PlanRow {
   row: number; status: 'add' | 'skip' | 'problem'; reason: string; warnings: string[]; name: string;
-  class_raw?: string; email?: string;
+  class_raw?: string; email?: string; fix?: string[];
 }
+const FIX_BOXES: Record<string, { label: string; placeholder: string; type?: string }> = {
+  full_name: { label: 'Name', placeholder: 'Full name' },
+  email: { label: 'Email', placeholder: 'name@example.com', type: 'email' },
+  class: { label: 'Class', placeholder: 'Class, such as JSS1A' },
+  admission_no: { label: 'Admission number', placeholder: 'Admission number' },
+  role: { label: 'Job title', placeholder: 'Teacher, Bursar, Principal...' },
+};
 interface ClassGroup { raw: string; key: string; name: string; count: number; state: 'missing' | 'unclear'; reason: string; options: string[] }
 interface Sibling { key: string; label: string; guardian_name: string; confirmed: boolean; rows: { row: number; name: string; class: string }[]; existing: { id: string; name: string; class: string; admission_no: string }[] }
 interface Plan {
@@ -491,14 +498,12 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
                         <td className="px-2 py-2">
                           {r.status === 'problem' && (
                             <div className="space-y-1">
-                              <input aria-label={`Name for row ${r.row}`} placeholder="Name" value={fixes[r.row]?.full_name ?? ''}
-                                onChange={e => setFixes(f => ({ ...f, [r.row]: { ...f[r.row], full_name: e.target.value } }))}
-                                className="w-full border border-line rounded px-2 py-1 bg-surface" />
-                              {kind === 'students' && (
-                                <input aria-label={`Class for row ${r.row}`} placeholder="Class, such as JSS1A" value={fixes[r.row]?.class ?? ''}
-                                  onChange={e => setFixes(f => ({ ...f, [r.row]: { ...f[r.row], class: e.target.value } }))}
+                              {(r.fix?.length ? r.fix : kind === 'students' ? ['full_name', 'class'] : ['full_name']).filter(f => FIX_BOXES[f]).map(f => (
+                                <input key={f} aria-label={`${FIX_BOXES[f].label} for row ${r.row}`} placeholder={FIX_BOXES[f].placeholder}
+                                  type={FIX_BOXES[f].type ?? 'text'} value={fixes[r.row]?.[f] ?? ''}
+                                  onChange={e => setFixes(x => ({ ...x, [r.row]: { ...x[r.row], [f]: e.target.value } }))}
                                   className="w-full border border-line rounded px-2 py-1 bg-surface" />
-                              )}
+                              ))}
                             </div>
                           )}
                           {r.status === 'skip' && r.reason.startsWith('Possibly') && (

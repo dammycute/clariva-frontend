@@ -205,6 +205,18 @@ describe('deciding', () => {
   });
 });
 
+describe('fixing a problem row', () => {
+  it('gives a box for the wrong field only, so an email is typed in the email box', async () => {
+    route({ 'POST /imports/ID/plan/': { ...readyPlan, can_run: false, blockers: ['Fix the rows with problems, or choose to leave them out.'],
+      summary: { ...readyPlan.summary, problems: 1, to_add: 1 },
+      attention_rows: [{ row: 8, status: 'problem', reason: 'The email is empty. Staff sign in with their email.', warnings: [], name: 'Samuel Danjuma', fix: ['email'] }] } });
+    await startWith();
+    fireEvent.click(screen.getByText('Check my file'));
+    expect(await screen.findByLabelText('Email for row 8')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name for row 8')).toBeNull();
+  });
+});
+
 describe('saving', () => {
   const made = (n: number) => Array.from({ length: n }, (_, i) => ({
     row: i + 2, name: `Pupil ${i}`, class: 'JSS1A', admission_no: `QC/${i}`, email: '', password: `pw${i}`, parent_password: `pp${i}`,
