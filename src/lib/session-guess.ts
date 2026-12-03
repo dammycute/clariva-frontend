@@ -15,3 +15,13 @@ export function sessionChoices(today: Date = new Date()): string[] {
   const start = Number(guessSessionAndTerm(today).session.slice(0, 4));
   return [start - 1, start, start + 1].map(y => `${y}/${y + 1}`);
 }
+
+const TERM_NAMES = ['1st Term', '2nd Term', '3rd Term'] as const;
+
+/** Today's session and term moved by `offset` whole terms (negative goes back). Matches apps/schools/session.py. */
+export function shiftSession(offset: number, today: Date = new Date()): { session: string; term: typeof TERM_NAMES[number] } {
+  const now = guessSessionAndTerm(today);
+  const total = Number(now.session.slice(0, 4)) * 3 + TERM_NAMES.indexOf(now.term) + offset;
+  const start = Math.floor(total / 3);
+  return { session: `${start}/${start + 1}`, term: TERM_NAMES[total - start * 3] };
+}
