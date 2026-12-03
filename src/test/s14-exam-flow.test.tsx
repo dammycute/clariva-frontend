@@ -28,6 +28,7 @@ afterEach(() => cleanup());
 function openForm() {
   render(<ExamForm exam={null} subjects={[]} classes={classes} choices={choices} componentsFor={() => scale}
     term="1st Term" year="2026/2027" onClose={vi.fn()} onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByLabelText(/^TestA test/));
   fireEvent.click(screen.getByLabelText(/^Test 1/));
   fireEvent.click(screen.getByText('Next'));
 }
@@ -58,7 +59,7 @@ describe('step 1 uses only what the server allows', () => {
   it('says what to do when there is no subject this person may set a test for', () => {
     render(<ExamForm exam={null} subjects={[]} classes={[]} choices={[]} componentsFor={() => scale}
       term="1st Term" year="2026/2027" onClose={vi.fn()} onSaved={vi.fn()} />);
-    fireEvent.click(screen.getByLabelText(/^Test 1/));
+    fireEvent.click(screen.getByLabelText(/^Assignment/));
     fireEvent.click(screen.getByText('Next'));
     expect(screen.getByText(/ask your school admin to set who teaches what/i)).toBeInTheDocument();
   });

@@ -7,7 +7,7 @@ import { api, auth, type ExamChoice } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { useSchoolTerm } from '@/lib/use-school-term';
-import { ExamForm, KINDS, type GradingComponent } from './exam-form';
+import { ExamForm, COMPONENT_NAME, type GradingComponent } from './exam-form';
 
 export interface Exam {
   id: string; title: string; subject: string | null; subject_name: string | null;
@@ -37,7 +37,7 @@ export function statusLabel(e: Pick<Exam, 'status' | 'is_open'>): { text: string
 function countsAsText(exam: Exam, grading: GradingComponent[]): string {
   if (!exam.component) return 'Practice only: no marks go to the grade book';
   const comp = grading.find(g => g.key === exam.component);
-  const kind = KINDS.find(k => k.value === exam.component)?.name ?? 'End-of-term exam';
+  const kind = COMPONENT_NAME[exam.component] ?? 'Exam';
   const label = comp?.label ? `${kind} (${comp.label})` : kind;
   return [`Counts as ${label}`, comp?.max ? `out of ${comp.max}` : null,
     [exam.term, exam.academic_year].filter(Boolean).join(' ') || null].filter(Boolean).join(' · ');
