@@ -12,16 +12,20 @@ export interface GradingComponent { key: string; label: string; max: number; ena
 interface Subject { id: string; name: string; year_group: string | null }
 interface Cls { id: string; name: string; year_group: string | null }
 
-/** What a test or assignment is set as. The end-of-term exam is not taken on screen. */
+/**
+ * What is being set. Each kind counts towards one slot of the grade book: a test is Test 1 or Test 2 (the person
+ * says which), the assignment and the exam have one slot each, and practice counts towards nothing.
+ */
 export const KINDS = [
-  { value: 'ca1', name: 'Test 1', about: 'The first test of the term.' },
-  { value: 'ca2', name: 'Test 2', about: 'The second test of the term.' },
-  { value: 'assignment', name: 'Assignment', about: 'Work set to be done and handed in on screen.' },
-  { value: '', name: 'Practice', about: 'Students can practise. No marks go to the grade book.' },
+  { id: 'assignment', name: 'Assignment', about: 'Work set to be done and handed in on screen. You can set several; they are averaged.', components: ['assignment'] },
+  { id: 'test', name: 'Test', about: 'A test in class time. You choose whether it is Test 1 or Test 2.', components: ['ca1', 'ca2'] },
+  { id: 'exam', name: 'Exam', about: 'The end-of-term exam, taken on screen.', components: ['exam'] },
+  { id: 'practice', name: 'Practice', about: 'Students can practise. No marks go to the grade book.', components: [''] },
 ] as const;
-const LEGACY = { value: 'exam', name: 'End-of-term exam (set before)', about: 'Kept as it was. New ones cannot be made.' };
+export const COMPONENT_NAME: Record<string, string> = { ca1: 'Test 1', ca2: 'Test 2', assignment: 'Assignment', exam: 'Exam', '': 'Practice' };
+const kindOf = (component: string | null) => KINDS.find(k => (k.components as readonly string[]).includes(component ?? '__none__'));
+const DEFAULT_MINUTES: Record<string, string> = { ca1: '30', ca2: '30', assignment: '45', exam: '60', '': '20' };
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
-const DEFAULT_MINUTES: Record<string, string> = { ca1: '30', ca2: '30', assignment: '45', '': '20' };
 
 type Step = 'what' | 'subject' | 'classes' | 'when' | 'check';
 const STEPS: { id: Step; title: string }[] = [
@@ -86,7 +90,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
   const recOf = (classId: string) => group.find(r => r.classes.some(c => c.id === classId));
   const subject = group[0] ? { id: group[0].id, name: group[0].name, year_group: group.length === 1 ? group[0].year_group : null } : undefined;
   const kind = form.component === null ? undefined
-    : [...KINDS, LEGACY].find(k => k.value === form.component);
+    : { name: COMPONENT_NAME[form.component] ?? 'Test', group: kindOf(form.component) };
   const scale = componentsFor(group[0]?.id ?? form.subject);
   const outOf = (key: string) => scale.find(g => g.key === key && g.enabled !== false)?.max;
   const schoolTerm = form.term || term;
@@ -98,7 +102,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
     set({
       component: value,
       ...(exam ? {} : { duration_mins: DEFAULT_MINUTES[value] ?? '30' }),
-      ...(titleTouched ? {} : { title: suggestion(subject, KINDS.find(k => k.value === value)) }),
+      ...(titleTouched ? {} : { title: suggestion(subject, { name: COMPONENT_NAME[value] ?? 'Test', group: kindOf(value) }) }),
     });
   }
 
@@ -165,7 +169,6 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
     finally { setSaving(false); }
   }
 
-  const options = exam?.component === 'exam' ? [...KINDS, LEGACY] : [...KINDS];
 
   return (
     <Modal title={exam ? 'Settings' : 'New CBT'} onClose={onClose} width={640} dismissible={false}>
@@ -187,19 +190,34 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
           <fieldset>
             <legend className="text-sm font-medium text-ink mb-2">What are you setting?</legend>
             <div className="grid sm:grid-cols-2 gap-2.5">
-              {options.map(o => {
-                const max = o.value ? outOf(o.value) : undefined;
-                const on = form.component === o.value;
+              {KINDS.map(k => {
+                const on = kindOf(form.component)?.id === k.id;
+                const max = k.components[0] ? outOf(k.components[0]) : undefined;
                 return (
-                  <label key={o.name} className={`block rounded border p-3 cursor-pointer ${on ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface-2'}`}>
-                    <input type="radio" name="exam-kind" className="sr-only" checked={on} onChange={() => chooseKind(o.value)} />
-                    <span className="block text-sm font-semibold text-ink">{o.name}</span>
-                    <span className="block text-[13px] text-muted mt-0.5">{o.about}</span>
-                    {o.value && <span className="block text-[13px] text-muted mt-1">Counts towards the grade book{max ? `, out of ${max}` : ''}.</span>}
+                  <label key={k.id} className={`block rounded border p-3 cursor-pointer ${on ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface-2'}`}>
+                    <input type="radio" name="exam-kind" className="sr-only" checked={on} onChange={() => chooseKind(k.components[0])} />
+                    <span className="block text-sm font-semibold text-ink">{k.name}</span>
+                    <span className="block text-[13px] text-muted mt-0.5">{k.about}</span>
+                    {k.components[0] && k.components.length === 1 && <span className="block text-[13px] text-muted mt-1">Counts towards the grade book{max ? `, out of ${max}` : ''}.</span>}
                   </label>
                 );
               })}
             </div>
+            {kindOf(form.component)?.components.length === 2 && (
+              <div role="radiogroup" aria-label="Which test" className="mt-4">
+                <p className="text-sm font-medium text-ink mb-1.5">Which part of the grade does it count towards?</p>
+                <div className="flex flex-wrap gap-2">
+                  {kindOf(form.component)!.components.map(c => (
+                    <label key={c} className={`flex items-center gap-2 px-3 min-h-9 rounded border text-sm cursor-pointer ${
+                      form.component === c ? 'border-brand bg-brand-soft font-medium text-ink' : 'border-line text-ink hover:bg-surface-2'}`}>
+                      <input type="radio" name="which-test" className="accent-brand" checked={form.component === c} onChange={() => chooseKind(c)} />
+                      {COMPONENT_NAME[c]}{outOf(c) ? `, out of ${outOf(c)}` : ''}
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[13px] text-muted mt-1.5">Set as many tests as you like. Tests on the same part are averaged, and you can change this later in the grade book.</p>
+              </div>
+            )}
           </fieldset>
         )}
 

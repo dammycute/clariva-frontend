@@ -12,7 +12,7 @@ const OPTIONS: { value: ThemeChoice; label: string }[] = [
 
 /** Light / Dark / System. "System" follows the device and updates if the device changes. */
 export function ThemeSwitch() {
-  const [choice, setChoice] = useState<ThemeChoice>('system');
+  const [choice, setChoice] = useState<ThemeChoice>('light');
 
   useEffect(() => { setChoice(readThemeChoice()); }, []);
 

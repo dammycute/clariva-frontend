@@ -1,4 +1,4 @@
-/** Setting a test or assignment: short steps, no end-of-term exam, only the classes that take the subject. */
+/** Setting an assignment, test, exam or practice: short steps, only the classes that take the subject. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,19 +34,34 @@ function open(exam: Exam | null = null, onSaved = vi.fn(), onClose = vi.fn()) {
 beforeEach(() => { create.mockReset(); create.mockResolvedValue({}); update.mockReset(); update.mockResolvedValue({}); });
 afterEach(() => cleanup());
 
-async function chooseKind(name: string) { fireEvent.click(screen.getByLabelText(new RegExp(`^${name}`))); fireEvent.click(screen.getByText('Next')); }
+async function chooseKind(name: string) {
+  if (name === 'Test 1' || name === 'Test 2') {
+    fireEvent.click(screen.getByLabelText(/^TestA test/));
+    fireEvent.click(screen.getByLabelText(new RegExp(`^${name}`)));
+  } else fireEvent.click(screen.getByLabelText(new RegExp(`^${name}`)));
+  fireEvent.click(screen.getByText('Next'));
+}
 
 describe('what is it', () => {
-  it('offers tests, an assignment and practice, and no end-of-term exam', () => {
+  it('offers an assignment, a test, an exam and practice', () => {
     open();
-    for (const name of ['Test 1', 'Test 2', 'Assignment', 'Practice']) expect(screen.getByLabelText(new RegExp(`^${name}`))).toBeInTheDocument();
-    expect(screen.queryByLabelText(/End-of-term exam/)).toBeNull();
-    expect(screen.queryByText(/^Exam$/)).toBeNull();
+    for (const name of ['Assignment', 'Test', 'Exam', 'Practice']) expect(screen.getByLabelText(new RegExp(`^${name}[A-Z]`))).toBeInTheDocument();
+    expect(screen.queryByLabelText(/End-of-term exam \(set before\)/)).toBeNull();
   });
 
-  it('says what each counts towards, out of the school\'s maximum', () => {
+  it('asks which test it is, Test 1 or Test 2, once Test is chosen, with the school\'s maximum', () => {
     open();
-    expect(screen.getAllByText(/Counts towards the grade book, out of 10/).length).toBe(3);
+    expect(screen.queryByLabelText(/^Test 1/)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/^TestA test/));
+    expect(screen.getByLabelText(/^Test 1, out of 10/)).toBeChecked();
+    fireEvent.click(screen.getByLabelText(/^Test 2, out of 10/));
+    expect(screen.getByLabelText(/^Test 2/)).toBeChecked();
+  });
+
+  it('says what the assignment and the exam count towards, out of the school\'s maximum', () => {
+    open();
+    expect(screen.getByText(/Counts towards the grade book, out of 10/)).toBeInTheDocument();
+    expect(screen.getByText(/Counts towards the grade book, out of 70/)).toBeInTheDocument();
   });
 
   it('cannot go on until something is chosen', () => {
@@ -138,6 +153,13 @@ describe('saving', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('an exam counts as the exam and gets the longest default time', async () => {
+    await toCheck('Exam');
+    fireEvent.click(screen.getByText('Save as a draft'));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0][0]).toMatchObject({ component: 'exam', duration_mins: 60 });
+  });
+
   it('an assignment gets a longer default time', async () => {
     await toCheck('Assignment');
     fireEvent.click(screen.getByText('Save as a draft'));
@@ -192,8 +214,8 @@ describe('changing one that exists', () => {
     expect(update.mock.calls[0][1]).toMatchObject({ duration_mins: 40, pass_mark: 50, component: 'ca2' });
   });
 
-  it('shows an exam set up before as it was, so it can still be edited', () => {
+  it('shows an exam as an Exam, so it can be edited', () => {
     open({ ...base, component: 'exam' });
-    expect(screen.getByLabelText(/^End-of-term exam/)).toBeChecked();
+    expect(screen.getByLabelText(/^ExamThe end-of-term/)).toBeChecked();
   });
 });
