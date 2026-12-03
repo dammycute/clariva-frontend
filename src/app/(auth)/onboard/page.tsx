@@ -439,7 +439,7 @@ export default function OnboardPage() {
           <div>
             <TextField id="admin-email" label="Email (optional)" type="email" value={form.proprietorEmail}
               onChange={e => setField('proprietorEmail', e.target.value)} placeholder="admin@school.com"
-              hint="Used for password recovery." error={fieldErrors.proprietorEmail} />
+              hint="We email your confirmation code and a welcome message here, and use it to recover your password. Without a real email you get none of these." error={fieldErrors.proprietorEmail} />
             {fieldErrors.proprietorEmail && (
               <p className="text-[13px] mt-1">
                 <Link href="/login" className="text-ink underline underline-offset-2">Sign in instead</Link>
