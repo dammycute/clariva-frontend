@@ -528,6 +528,8 @@ export const api = {
   home: { get: () => request<HomeData>('GET', '/home/') },
   schools: createApi('/schools/'),
   gradingConfig: {
+    /** The marks split that applies to one subject: its own, if its teacher set one, else the school's. */
+    forSubject: (subjectId: string) => request<Partial<GradingScale>>('GET', `/exams/subject-grading/${subjectId}/`),
     get: (schoolId: number | string) => request<Record<string, unknown>>('GET', `/schools/${schoolId}/grading/`),
     update: (schoolId: number | string, data: Record<string, unknown>) => request<Record<string, unknown>>('PUT', `/schools/${schoolId}/grading/`, data),
     /** The scale a year group is marked with (its section's scale, else the school default). */

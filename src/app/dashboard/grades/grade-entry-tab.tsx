@@ -1,6 +1,7 @@
 'use client';
 
 import { useGrading } from '@/lib/use-grading';
+import { SubjectSplit } from '@/components/subject-split';
 import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
@@ -103,7 +104,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
 
   const selectedCls = clsList.find(c => String(c.id) === selectedClass);
   const yg = selectedCls?.year_group || '';
-  const { grading } = useGrading(yg || null);
+  const { grading, retry: retryGrading } = useGrading(yg || null, selectedSubject || null);
   const activeComponents = (grading?.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
@@ -272,6 +273,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
             <span key={comp.key}>{comp.label}: <strong className="text-ink">/{comp.max}</strong></span>
           ))}
           <span>Total: <strong className="text-ink">/{totalMaxPossible}</strong></span>
+          {selectedSubject && <SubjectSplit subjectId={selectedSubject} scale={grading} onChanged={retryGrading} />}
         </div>
       )}
 
