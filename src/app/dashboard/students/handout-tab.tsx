@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api, auth, request } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
-import { markHandedOut, printSlips, slipsCsv, type Slip } from '@/lib/slips';
+import { BusyNotice } from '@/components/busy-notice';
+import { SlipsModal } from '@/components/slips-modal';
+import { markHandedOut, printSlips, type Slip } from '@/lib/slips';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/load-error';
+import { useAsk } from '@/components/ask';
 
 interface Cls { id: string; name: string }
 interface Pupil { id: string; first_name: string; last_name: string; admission_no: string | null; has_account: boolean }
@@ -17,6 +19,7 @@ interface Pupil { id: string; first_name: string; last_name: string; admission_n
  * made, so this page keeps them in the browser only until it is closed.
  */
 export default function HandoutTab() {
+  const { confirm } = useAsk();
   const [classes, setClasses] = useState<Cls[]>([]);
   const [classId, setClassId] = useState('');
   const [pupils, setPupils] = useState<Pupil[]>([]);
@@ -25,6 +28,8 @@ export default function HandoutTab() {
   const [schoolCode, setSchoolCode] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyTitle, setBusyTitle] = useState('');
+  const [showSlips, setShowSlips] = useState(false);
   const [error, setError] = useState('');
 
   const className = classes.find(c => c.id === classId)?.name ?? '';
@@ -49,7 +54,7 @@ export default function HandoutTab() {
   }, [classId]);
   useEffect(() => { void loadPupils(); }, [loadPupils]);
 
-  const remember = (rows: Slip[]) => setIssued(prev => {
+  const remember = (rows: Slip[]) => { setShowSlips(true); setIssued(prev => {
     const merged = new Map(prev.map(s => [s.admission_no ?? s.name, s]));
     for (const r of rows) {
       const key = r.admission_no ?? r.name;
@@ -57,11 +62,11 @@ export default function HandoutTab() {
         parent_password: r.parent_password || merged.get(key)?.parent_password || '' });
     }
     return [...merged.values()];
-  });
+  }); };
 
-  async function run<T>(work: () => Promise<T>, done: (r: T) => void) {
+  async function run<T>(work: () => Promise<T>, done: (r: T) => void, title = 'Working on it…') {
     if (busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setBusyTitle(title); setError('');
     try { done(await work()); }
     catch (e) { setError(e instanceof Error ? e.message : 'That did not work. Try again.'); }
     finally { setBusy(false); await loadPupils(); }
@@ -72,32 +77,29 @@ export default function HandoutTab() {
 
   const createMissing = () => run(
     () => request<{ created: Slip[] }>('POST', '/students/bulk_create_accounts/', { class_id: classId }),
-    r => { remember(r.created); toast(r.created.length ? `${r.created.length} logins made.` : 'Everyone in this class already has a login.'); });
+    r => { remember(r.created); toast(r.created.length ? `${r.created.length} logins made.` : 'Everyone in this class already has a login.'); },
+    'Making logins…');
 
-  const renewAll = () => {
-    if (!window.confirm(`Make new passwords for every student in ${className}, and their parents? The old passwords stop working at once and everyone is signed out.`)) return;
+  const renewAll = async () => {
+    if (!(await confirm({ title: `Make new passwords for ${className}?`, message: 'Every student in the class and their parents get a new password. The old passwords stop working at once and everyone is signed out.', confirmLabel: 'Make new passwords' }))) return;
     void run(() => request<{ school_code: string; logins: Slip[] }>('POST', '/students/regenerate_logins/', { class_id: classId, include_parents: true }),
-      r => { if (r.school_code) setSchoolCode(r.school_code); remember(r.logins); toast.success(`New passwords for ${r.logins.length} students.`); });
+      r => { if (r.school_code) setSchoolCode(r.school_code); remember(r.logins); toast.success(`New passwords for ${r.logins.length} students.`); },
+      `Making new passwords for ${className}…`);
   };
 
   const createOne = (p: Pupil) => run(
     () => request<Slip & { parent_password?: string }>('POST', `/students/${p.id}/create_account/`, {}),
-    r => remember([{ ...r, name: `${p.first_name} ${p.last_name}` }]));
+    r => remember([{ ...r, name: `${p.first_name} ${p.last_name}` }]), 'Making a login…');
   const renewStudent = (p: Pupil) => run(
     () => request<Slip>('POST', `/students/${p.id}/reset_password/`, {}),
-    r => remember([{ ...r, name: `${p.first_name} ${p.last_name}`, password: r.password }]));
+    r => remember([{ ...r, name: `${p.first_name} ${p.last_name}`, password: r.password }]), 'Making a new password…');
   const renewParent = (p: Pupil) => run(
     () => request<{ admission_no: string; parent_password: string }>('POST', `/students/${p.id}/reset_parent_password/`, {}),
-    r => remember([{ name: `${p.first_name} ${p.last_name}`, admission_no: r.admission_no, password: '', parent_password: r.parent_password }]));
+    r => remember([{ name: `${p.first_name} ${p.last_name}`, admission_no: r.admission_no, password: '', parent_password: r.parent_password }]), 'Making a new parent password…');
 
-  function download() {
-    const c = slipsCsv('students', schoolCode, issued);
-    downloadCsv(`sign-in-details-${className || 'students'}.csv`, c.headers, c.rows);
-    void markHandedOut(schoolId);
-  }
   function print() {
     if (printSlips('students', schoolCode, issued)) void markHandedOut(schoolId);
-    else setError('Your browser blocked the print window. Allow pop-ups, or download the file.');
+    else setError('Your browser blocked the print window. Allow pop-ups, or download the PDF.');
   }
 
   if (failed && classes.length === 0) return <LoadError what="your classes" onRetry={loadBasics} />;
@@ -162,23 +164,19 @@ export default function HandoutTab() {
       )}
 
       {issued.length > 0 && (
-        <section className="border border-line rounded p-4 space-y-2 bg-surface" aria-labelledby="issued-heading">
-          <h2 id="issued-heading" className="text-sm font-semibold">Ready to hand out ({issued.length})</h2>
-          <p className="text-xs text-muted">These passwords are shown only now and are not kept. Download or print them before you leave this page.</p>
-          <ul className="text-xs text-ink grid sm:grid-cols-2 gap-x-6 gap-y-1">
-            {issued.map(s => (
-              <li key={s.admission_no ?? s.name}>
-                <strong>{s.name}</strong> · {s.admission_no}
-                {s.password && <> · student: <span className="font-mono">{s.password}</span></>}
-                {s.parent_password && <> · parent: <span className="font-mono">{s.parent_password}</span></>}
-              </li>
-            ))}
-          </ul>
-          <div className="flex gap-2 pt-1">
-            <Button className="h-9" onClick={download}>Download as a file</Button>
-            <Button variant="secondary" className="h-9" onClick={print}>Print slips</Button>
+        <section className="border border-line rounded p-4 flex flex-wrap items-center gap-3 bg-surface" aria-labelledby="issued-heading">
+          <div className="mr-auto">
+            <h2 id="issued-heading" className="text-sm font-semibold">Passwords ready ({issued.length})</h2>
+            <p className="text-xs text-muted">These passwords are shown only now and are not kept. Download or print them before you leave this page.</p>
           </div>
+          <Button className="h-9" onClick={() => setShowSlips(true)}>Open the list</Button>
         </section>
+      )}
+
+      <BusyNotice show={busy} title={busyTitle} />
+      {showSlips && issued.length > 0 && !busy && (
+        <SlipsModal slips={issued} schoolCode={schoolCode} fileName={`sign-in-slips-${className || 'students'}.pdf`}
+          onPrint={print} onDownloaded={() => void markHandedOut(schoolId)} onClose={() => setShowSlips(false)} />
       )}
     </div>
   );

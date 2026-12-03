@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Check, X } from 'lucide-react';
 import { useSchoolTerm } from '@/lib/use-school-term';
+import { useAsk } from '@/components/ask';
 
 interface GradeEntry { subject: string; scores: Record<string, number>; total: number | null; grade: string | null; }
 interface ReportCard { id: string; student: string; student_name: string; class_name: string; term: string; academic_year: string; grades: GradeEntry[]; total_score: number | null; total_possible: number | null; average: number | null; class_rank: number | null; is_released: boolean; }
@@ -13,6 +14,7 @@ interface Cls { id: string; name: string; year_group: string | null; }
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
 export default function PrincipalReportsPage() {
+  const { confirm } = useAsk();
   const levelList = useLevels();
   const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
@@ -62,9 +64,9 @@ export default function PrincipalReportsPage() {
     });
   }
 
-  function releaseAll() {
+  async function releaseAll() {
     if (!selectedClass) { setNotice({ ok: false, text: 'Select a class first.' }); return; }
-    if (!window.confirm('Release every report card of this class for this term? Families will see them.')) return;
+    if (!(await confirm({ title: 'Release the report cards?', message: 'Every report card of this class for this term will be released. Families will see them.', confirmLabel: 'Release', tone: 'brand' }))) return;
     void act(async () => releasedSummary((await reportCards.releaseClass(period())).released));
   }
 

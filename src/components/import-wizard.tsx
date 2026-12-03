@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, auth, request } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
-import { markHandedOut, printSlips, slipsCsv } from '@/lib/slips';
+import { markHandedOut, printSlips } from '@/lib/slips';
+import { downloadSlipsPdf } from '@/lib/slips-pdf';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { LoadError } from '@/components/load-error';
+import { useAsk } from '@/components/ask';
 
 type Kind = 'students' | 'staff';
 interface FieldInfo { key: string; label: string; help: string; also_called: string[] }
@@ -105,6 +107,7 @@ function Instructions({ kind, fields, limits }: { kind: Kind; fields: FieldInfo[
 }
 
 export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: Kind; defaultClassId?: string; onClose: () => void; onDone?: () => void }) {
+  const { confirm } = useAsk();
   const [step, setStep] = useState<Step>('start');
   const [fields, setFields] = useState<FieldInfo[]>([]);
   const [limits, setLimits] = useState({ rows: 2000, mb: 5 });
@@ -221,17 +224,17 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
   }
 
   async function undo() {
-    if (!window.confirm('Undo this import? The people it made are removed, unless they already have marks, attendance or payments. Classes it made are removed if they are empty.')) return;
+    if (!(await confirm({ title: 'Undo this import?', message: 'The people it made are removed, unless they already have marks, attendance or payments. Classes it made are removed if they are empty.', confirmLabel: 'Undo import' }))) return;
     const r = await guarded(() => request<{ removed: number; kept: string[]; classes_removed: number }>('POST', `/imports/${recordId}/undo/`, {}));
     if (r) { setUndone(`${r.removed} removed.${r.kept.length ? ` Kept because they already have records: ${r.kept.join(', ')}.` : ''}`); onDone?.(); }
   }
 
-  function leave() {
+  async function leave() {
     if (step === 'saving' && busy) return;
     if (step === 'done' && made.length > 0 && !handedOut && !undone) {
-      if (!window.confirm('You have not downloaded or printed the sign-in details. They cannot be shown again (you can make new ones). Close anyway?')) return;
+      if (!(await confirm({ title: 'Close without saving the sign-in details?', message: 'You have not downloaded or printed them. They cannot be shown again (you can make new ones).', confirmLabel: 'Close anyway' }))) return;
     } else if (step === 'review' || step === 'columns') {
-      if (!window.confirm('Leave? Your choices are kept, and you can continue this import later.')) return;
+      if (!(await confirm({ title: 'Leave this import?', message: 'Your choices are kept, and you can continue this import later.', confirmLabel: 'Leave', tone: 'brand' }))) return;
     }
     onClose();
   }
@@ -551,9 +554,9 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
           {!undone && made.length > 0 && (
             <section className="border border-line rounded p-3 space-y-2">
               <h3 className="text-sm font-semibold">Sign-in details</h3>
-              <p className="text-xs text-muted">Passwords are shown only now and are not kept. Download or print them before you close.{kind === 'students' && schoolCode ? ` The school code is ${schoolCode}.` : ''}</p>
+              <p className="text-xs text-muted">Passwords are shown only now and are not kept. Download the PDF (ten slips to a page, cut along the dashed lines) or print them before you close.{kind === 'students' && schoolCode ? ` The school code is ${schoolCode}.` : ''}</p>
               <div className="flex flex-wrap gap-2">
-                <Button className="h-9" onClick={() => { const c = slipsCsv(kind, schoolCode, made); downloadCsv(`${kind}-sign-in-details.csv`, c.headers, c.rows); setHandedOut(true); void markHandedOut(schoolId); }}>Download as a file</Button>
+                <Button className="h-9" onClick={async () => { await downloadSlipsPdf(kind, schoolCode, made, `${kind}-sign-in-slips.pdf`); setHandedOut(true); void markHandedOut(schoolId); }}>Download PDF</Button>
                 <Button variant="secondary" className="h-9" onClick={() => { if (printSlips(kind, schoolCode, made)) { setHandedOut(true); void markHandedOut(schoolId); } else setError('Your browser blocked the print window. Allow pop-ups, or download the file.'); }}>Print slips</Button>
               </div>
             </section>

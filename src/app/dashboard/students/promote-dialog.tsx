@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { request } from '@/lib/api';
+import { useAsk } from '@/components/ask';
 
 interface Person { id: string; name: string; from_class?: string | null; reason?: string }
 interface Preview {
@@ -26,6 +27,7 @@ export function PromoteDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { confirm: ask } = useAsk();
   const [source, setSource] = useState('');
   const [target, setTarget] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -72,8 +74,8 @@ export function PromoteDialog({
     await loadPast();
   });
 
-  const undo = (row: Past) => {
-    if (!window.confirm(`Move these ${students(row.count)} back to the classes they came from?`)) return;
+  const undo = async (row: Past) => {
+    if (!(await ask({ title: 'Undo this promotion?', message: `Move these ${students(row.count)} back to the classes they came from?`, confirmLabel: 'Move them back' }))) return;
     void run(async () => {
       const result = await request<{ restored: number; note: string }>('POST', '/students/undo_promotion/', { batch: row.id });
       setPreview(null);

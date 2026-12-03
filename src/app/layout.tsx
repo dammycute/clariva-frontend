@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import "./globals.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_URL } from "@/lib/seo";
+import { AskProvider } from "@/components/ask";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -56,7 +57,7 @@ export default function RootLayout({
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
       </head>
       <body className={`${geist.variable} ${fraunces.variable} antialiased`} suppressHydrationWarning>
-        {children}
+        <AskProvider>{children}</AskProvider>
         <Toaster position="top-right" toastOptions={{ duration: 5000, style: { fontSize: '14px', maxWidth: '420px' } }} />
       </body>
     </html>

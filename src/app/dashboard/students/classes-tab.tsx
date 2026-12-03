@@ -3,13 +3,16 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { api, request } from '@/lib/api';
-import { downloadCsv } from '@/lib/csv';
+import { BusyNotice } from '@/components/busy-notice';
+import { SlipsModal } from '@/components/slips-modal';
+import { printSlips } from '@/lib/slips';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { LoadError } from '@/components/load-error';
 import { useLevels } from '@/lib/use-levels';
 import { ClassBuilder } from '@/components/class-builder';
 import { useSchoolTerm } from '@/lib/use-school-term';
 import { UserPlus, KeyRound, Pencil, Trash2, X, AlertTriangle } from 'lucide-react';
+import { useAsk } from '@/components/ask';
 
 interface Class { id: string; name: string; year_group: string | null; arm: string | null; form_teacher: string | null; form_teacher_name: string | null; academic_year: string | null; }
 interface StaffMember { id: string; user_id: string; full_name: string; role: string; }
@@ -17,6 +20,7 @@ interface StaffMember { id: string; user_id: string; full_name: string; role: st
 const ARMS = ['A', 'B', 'C', 'D'];
 
 export default function ClassesTab() {
+  const { confirm: ask } = useAsk();
   const levels = useLevels();
   const schoolTerm = useSchoolTerm();
   const [classes, setClasses] = useState<Class[]>([]);
@@ -178,7 +182,7 @@ export default function ClassesTab() {
                       </button>
                       <button disabled={renewing === c.id} aria-label={`New passwords for ${c.name}`} title="Make new passwords for everyone in this class"
                         onClick={async () => {
-                          if (!window.confirm(`Make new passwords for every student in ${c.name}, and their parents? The old passwords stop working at once, and everyone is signed out.`)) return;
+                          if (!(await ask({ title: `Make new passwords for ${c.name}?`, message: 'Every student in the class and their parents get a new password. The old passwords stop working at once and everyone is signed out.', confirmLabel: 'Make new passwords' }))) return;
                           setRenewing(c.id);
                           try {
                             const data = await request<{ school_code: string; logins: { name: string; admission_no: string; email: string; password: string; parent_password: string }[] }>(
@@ -204,35 +208,13 @@ export default function ClassesTab() {
 
       {showBuilder && <ClassBuilder existing={classes} onClose={() => setShowBuilder(false)} onDone={loadClasses} />}
 
+      <BusyNotice show={renewing !== null || creatingAccounts !== null}
+        title={renewing !== null ? 'Making new passwords…' : 'Making logins…'} />
       {accountsResult && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-          <div className="bg-surface rounded w-[500px] max-w-[95vw] max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-5 pb-0">
-              <h2 className="text-base font-semibold text-ink">Sign-in details</h2>
-              <button onClick={() => setAccountsResult(null)} className="text-muted hover:text-ink text-lg" aria-label="Close"><X size={16} aria-hidden="true" /></button>
-            </div>
-            <div className="p-5">
-              <p className="text-xs text-muted mb-4">Students sign in on the Student tab, and parents on the Parent tab, each with the admission number and their own password. Give the parent password to the parent only. Passwords are shown only once, so copy them now.</p>
-              {schoolCode && <p className="text-xs text-ink mb-2">School code to sign in with: <strong>{schoolCode}</strong> (needed when two schools use the same admission number).</p>}
-              <button type="button" className="text-xs font-semibold text-brand underline mb-2"
-                onClick={() => downloadCsv('student-sign-in-details.csv', ['Name', 'School code', 'Admission number', 'Student password', 'Parent password'],
-                  accountsResult.map(a => [a.name, schoolCode, a.admission_no, a.password || '', a.parent_password || '']))}>
-                Download as a file
-              </button>
-              <div className="divide-y divide-line max-h-[400px] overflow-y-auto border border-line rounded">
-                {accountsResult.map((a, i) => (
-                  <div key={i} className="p-3 text-xs">
-                    <p className="font-semibold text-ink">{a.name}</p>
-                    <p className="text-muted">Login ID (admission number): {a.admission_no}</p>
-                    {a.password && <p className="text-brand font-semibold">Student password: {a.password}</p>}
-                    {a.parent_password && <p className="text-ink font-semibold">Parent password: {a.parent_password}</p>}
-                  </div>
-                ))}
-              </div>
-              <button onClick={() => { setAccountsResult(null); setSchoolCode(''); }} className="mt-4 w-full text-sm px-4 py-2.5 rounded bg-brand text-brand-ink hover:bg-brand">Done</button>
-            </div>
-          </div>
-        </div>
+        <SlipsModal slips={accountsResult.map(a => ({ name: a.name, admission_no: a.admission_no, email: a.email, password: a.password, parent_password: a.parent_password }))}
+          schoolCode={schoolCode} fileName="student-sign-in-slips.pdf"
+          onPrint={() => { printSlips('students', schoolCode, accountsResult.map(a => ({ name: a.name, admission_no: a.admission_no, password: a.password, parent_password: a.parent_password }))); }}
+          onClose={() => { setAccountsResult(null); setSchoolCode(''); }} />
       )}
 
       {showModal && (

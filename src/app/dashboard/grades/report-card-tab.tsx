@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { generateSummary, releasedSummary, reportCards } from '@/lib/report-cards';
 import { Printer } from 'lucide-react';
 import { useSchoolTerm } from '@/lib/use-school-term';
+import { useAsk } from '@/components/ask';
 
 interface GradeEntry {
   subject: string;
@@ -38,6 +39,7 @@ function getGradeColor(grade: string | null): string {
 }
 
 export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) {
+  const { confirm } = useAsk();
   const levelList = useLevels();
   const YEAR_GROUPS = levelList.names;
   const [clsList, setClsList] = useState<Cls[]>([]);
@@ -112,8 +114,8 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
     return card.is_released ? 'Report card hidden from the family again.' : 'Report card released to the family.';
   });
 
-  function releaseAll() {
-    if (!window.confirm('Release every report card of this class for this term? Families will see them.')) return;
+  async function releaseAll() {
+    if (!(await confirm({ title: 'Release the report cards?', message: 'Every report card of this class for this term will be released. Families will see them.', confirmLabel: 'Release', tone: 'brand' }))) return;
     void release(async () => releasedSummary((await reportCards.releaseClass(period())).released));
   }
 

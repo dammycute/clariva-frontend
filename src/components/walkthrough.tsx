@@ -38,7 +38,7 @@ export const GUIDES: Record<string, Step[]> = {
     nav('/teacher/classes', 'My students', 'Check your students', 'If a class is missing, ask your school administrator.'),
     nav('/teacher/attendance', 'Attendance', 'Take attendance', 'Mark who is present each day.'),
     nav('/teacher/grades', 'Grades', 'Enter grades', 'Record test and exam scores here.'),
-    nav('/teacher/cbt', 'Tests & assignments', 'Set a test or assignment', 'Choose Test 1, Test 2 or Assignment, pick the classes, then add its questions.'),
+    nav('/teacher/cbt', 'CBT', 'Set a test or assignment', 'Choose Test 1, Test 2 or Assignment, pick the classes, then add its questions.'),
   ],
   bursary: [
     nav('/bursary', 'Dashboard', 'See the money position', 'This page summarises school fees.'),
@@ -46,7 +46,7 @@ export const GUIDES: Record<string, Step[]> = {
     nav('/bursary/invoices', 'Invoices', 'Work with invoices', 'See what each student has been charged and what is still owed.'),
   ],
   student: [
-    nav('/student/exams', 'Tests & assignments', 'Find your tests', 'Before exam day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
+    nav('/student/exams', 'CBT', 'Find your tests', 'Before exam day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
     nav('/student/grades', 'My grades', 'See your grades', 'Your results are here.'),
     nav('/student/timetable', 'Timetable', 'Check your timetable', 'See when your lessons are.'),
   ],

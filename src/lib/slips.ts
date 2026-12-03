@@ -26,7 +26,7 @@ export function printSlips(kind: 'students' | 'staff', schoolCode: string, rows:
     : `<div class="c"><b>${esc(m.name)}</b> ${m.class ? `(${esc(m.class)})` : ''}<br>School code: <b>${esc(schoolCode)}</b><br>Admission number: <b>${esc(m.admission_no ?? '')}</b><br>Student password: <b>${esc(m.password)}</b><br>${m.parent_password ? `Parent password: <b>${esc(m.parent_password)}</b>` : m.shares_parent_with ? `Parent: sign in with the same parent password as ${esc(m.shares_parent_with)}` : ''}</div>`).join('');
   const w = window.open('', '_blank');
   if (!w) return false;
-  w.document.write(`<!doctype html><title>Sign-in details</title><style>body{font:14px sans-serif}.c{border:1px dashed #888;padding:10px;margin:8px;width:300px;display:inline-block;vertical-align:top;break-inside:avoid}</style>${cards}`);
+  w.document.write(`<!doctype html><title>Sign-in details</title><style>body{font:14px sans-serif}.c{border:1px dashed #888;padding:10px;margin:0;width:48%;box-sizing:border-box;display:inline-block;vertical-align:top;break-inside:avoid;height:52mm}@page{margin:10mm}</style>${cards}`);
   w.document.close();
   w.focus();
   w.print();

@@ -5,6 +5,7 @@ import { api, auth, type Level } from '@/lib/api';
 import { useLevels } from '@/lib/use-levels';
 import { LoadError } from '@/components/load-error';
 import { X } from 'lucide-react';
+import { useAsk } from '@/components/ask';
 
 interface GradeBoundary { name: string; min_pct: number; }
 interface GradingConfig {
@@ -32,6 +33,7 @@ const TARGET_LABELS: Record<Target, string> = {
 };
 
 export default function GradingSettingsTab() {
+  const { confirm } = useAsk();
   const levelList = useLevels();
   const [target, setTarget] = useState<Target>('default');
   const [isCustom, setIsCustom] = useState(false);
@@ -130,7 +132,7 @@ export default function GradingSettingsTab() {
   }
 
   async function useStartingScale() {
-    if (!window.confirm('Go back to the starting scale for this section? Your own changes will be removed.')) return;
+    if (!(await confirm({ title: 'Go back to the starting scale?', message: 'Your own changes for this section will be removed.', confirmLabel: 'Use starting scale' }))) return;
     try {
       const me = await auth.me();
       if (!me?.school_id) return;

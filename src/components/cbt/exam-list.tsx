@@ -123,12 +123,12 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
     <div className="max-w-[1120px]">
       <header className="flex items-end justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-[22px] font-semibold text-ink leading-tight">Tests and assignments</h1>
+          <h1 className="text-[22px] font-semibold text-ink leading-tight">CBT</h1>
           <p className="text-[13px] text-muted mt-1">
-            {exams.length} {exams.length === 1 ? 'test or assignment' : 'tests and assignments'} · {exams.filter(e => e.status === 'published').length} published
+            Tests, assignments and exams on screen · {exams.length} in all · {exams.filter(e => e.status === 'published').length} published
           </p>
         </div>
-        <Button onClick={openAdd}>New test or assignment</Button>
+        <Button onClick={openAdd}>New CBT</Button>
       </header>
 
       <div className="bg-surface border border-line rounded overflow-hidden">
@@ -176,7 +176,7 @@ export function ExamList({ base, ownSubjectsOnly = false }: { base: string; ownS
       </div>
 
       {copying && (
-        <Modal title="Copy test or assignment" onClose={() => setCopying(null)} width={480}>
+        <Modal title="Copy this CBT" onClose={() => setCopying(null)} width={480}>
           <div className="px-5 pb-5 space-y-4">
             <p className="text-sm text-muted">&ldquo;{copying.title}&rdquo; is copied with all its questions as a new draft. Choose the classes it is for.</p>
             <fieldset>

@@ -8,6 +8,7 @@ import { api, request } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { SummaryStrip, Stat } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
+import { useAsk } from '@/components/ask';
 
 interface ExamSession {
   id: string; student: string; student_name: string | null;
@@ -20,6 +21,7 @@ const pctOf = (s: ExamSession) => (s.total_marks ? Math.round(((s.score || 0) / 
 
 /** Who sat an exam, how they did, and the buttons to close it and release the marks. */
 export function ExamResults({ base }: { base: string }) {
+  const { confirm } = useAsk();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -41,14 +43,14 @@ export function ExamResults({ base }: { base: string }) {
   }, [id, load, router, base]);
 
   async function closeNow() {
-    if (!confirm('Close this exam now? Anyone still sitting it will be submitted with the answers saved so far.')) return;
+    if (!(await confirm({ title: 'Close this exam now?', message: 'Anyone still sitting it will be submitted with the answers saved so far.', confirmLabel: 'Close exam' }))) return;
     setBusy(true);
     try { await api.exams.close(id); toast.success('Exam closed.'); await load(); } catch { /* shown */ }
     finally { setBusy(false); }
   }
 
   async function releaseNow() {
-    if (!confirm('Release the results? Students will see their scores and the marks are added to the grade book. This cannot be undone.')) return;
+    if (!(await confirm({ title: 'Release the results?', message: 'Students will see their scores and the marks are added to the grade book. This cannot be undone.', confirmLabel: 'Release results', tone: 'brand' }))) return;
     setBusy(true);
     try {
       const res = await api.exams.release(id);
@@ -59,12 +61,12 @@ export function ExamResults({ base }: { base: string }) {
   }
 
   async function signOutDevices(s: ExamSession) {
-    if (!confirm(`Sign ${s.student_name || 'this student'} out of every device? Use this if their device died or is lost during the exam. They can sign in again straight away and carry on.`)) return;
+    if (!(await confirm({ title: `Sign ${s.student_name || 'this student'} out of every device?`, message: 'Use this if their device died or is lost during the exam. They can sign in again straight away and carry on.', confirmLabel: 'Sign out', tone: 'brand' }))) return;
     try { await request('POST', `/students/${s.student}/sign_out_everywhere/`); toast.success('Signed out on every device.'); } catch { /* shown */ }
   }
 
   async function resetOne(s: ExamSession) {
-    if (!confirm(`Let ${s.student_name || 'this student'} sit the exam again? Their current attempt will be deleted. This is logged.`)) return;
+    if (!(await confirm({ title: `Let ${s.student_name || 'this student'} sit the exam again?`, message: 'Their current attempt will be deleted. This is logged.', confirmLabel: 'Allow another attempt' }))) return;
     try { await api.examSessions.reset(s.id); toast.success('Attempt removed.'); await load(); } catch { /* shown */ }
   }
 
