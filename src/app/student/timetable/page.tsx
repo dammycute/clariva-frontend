@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
+import { downloadTimetablePdf } from '@/lib/timetable-pdf';
 
 interface Slot { id: string; day: string; period: number; start_time: string; end_time: string; subject_name?: string; teacher_name?: string; room: string | null; }
 interface TT { id: string; class_name?: string; term: string; academic_year: string; is_published: boolean; slots: Slot[]; }
@@ -34,7 +35,24 @@ export default function StudentTimetablePage() {
   return (
     <div>
       <h1 className="text-xl font-semibold text-ink mb-1">My Timetable</h1>
-      <p className="text-xs text-muted mb-5">{tt ? `${tt.class_name || ''} · ${tt.term} ${tt.academic_year}` : ''}</p>
+      <p className="text-xs text-muted mb-3">{tt ? `${tt.class_name || ''} · ${tt.term} ${tt.academic_year}` : ''}</p>
+      {tt && (
+        <button className="text-sm px-3 py-2 mb-4 rounded border border-line bg-surface text-ink hover:bg-surface-2"
+          onClick={() => downloadTimetablePdf({
+            title: `Timetable${tt.class_name ? `: ${tt.class_name}` : ''}`, subtitle: `${tt.term} ${tt.academic_year}`, days: DAYS,
+            periods: PERIODS.map(p => {
+              const any = tt.slots.find(s => s.period === p);
+              return { label: String(p), time: any ? `${any.start_time.slice(0, 5)}\u2013${any.end_time.slice(0, 5)}` : undefined };
+            }),
+            cell: (d, p) => {
+              const s = tt.slots.find(x => x.day === DAYS[d] && x.period === p);
+              return s ? { subject: s.subject_name || '', teacher: s.teacher_name || undefined, room: s.room || undefined } : undefined;
+            },
+            filename: `my-timetable-${tt.term}-${tt.academic_year}.pdf`.replace(/[\s/]+/g, '-'),
+          })}>
+          Download PDF
+        </button>
+      )}
 
       {!tt ? (
         <div className="bg-surface border border-line rounded p-8 text-center text-sm text-muted">No timetable published for your class.</div>

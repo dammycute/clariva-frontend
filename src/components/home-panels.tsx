@@ -126,7 +126,7 @@ export function StudentDue({ home }: { home: ReturnType<typeof useHome> }) {
   useEffect(() => { portal.news().then(n => setUnread(n.unread)).catch(() => {}); }, []);
   return (
     <>
-      <Panel title="Tests and assignments to do">
+      <Panel title="CBT to do">
         {failed ? <LoadError what="your tests" onRetry={reload} />
           : !data ? <Waiting>Loading…</Waiting>
           : (data.exams_due ?? []).length === 0 ? <Waiting>You have nothing to do right now.</Waiting>

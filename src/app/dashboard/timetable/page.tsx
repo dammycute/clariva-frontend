@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { downloadTimetablePdf } from '@/lib/timetable-pdf';
 import { api } from '@/lib/api';
 import ConfirmDialog from '@/components/confirm-dialog';
 import { useSchoolTerm } from '@/lib/use-school-term';
@@ -206,6 +207,19 @@ export default function TimetablePage() {
 
   const periods = Array.from({ length: periodCount }, (_, i) => i + 1);
 
+  // What is on the screen is what is printed, saved or not.
+  const downloadPdf = () => downloadTimetablePdf({
+    title: `Timetable${currentCls ? `: ${currentCls.name}` : ''}`,
+    subtitle: `${term} ${academicYear}`,
+    days: DAYS,
+    periods: periods.map(p => ({ label: String(p), time: periodTimes[p - 1] ? `${periodTimes[p - 1].start}\u2013${periodTimes[p - 1].end}` : undefined })),
+    cell: (d, p) => {
+      const slot = slots[slotKey(d, p)];
+      return slot?.subject ? { subject: slot.subject_name || '', teacher: slot.teacher_name || undefined, room: slot.room || undefined } : undefined;
+    },
+    filename: `timetable-${currentCls?.name ?? 'class'}-${term}-${academicYear}.pdf`.replace(/[\s/]+/g, '-'),
+  });
+
   return (
     <div>
       <div className="flex items-center justify-between mb-5">
@@ -242,6 +256,10 @@ export default function TimetablePage() {
             <button onClick={() => setConfirmClear(true)}
               className="text-sm px-3 py-2 rounded border border-danger text-danger hover:bg-danger-soft">
               Clear All Slots
+            </button>
+            <button onClick={downloadPdf} disabled={Object.values(slots).every(s => !s?.subject)}
+              className="text-sm px-3 py-2 rounded border border-line bg-surface text-ink hover:bg-surface-2 disabled:opacity-50">
+              Download PDF
             </button>
             <button onClick={() => setShowSettings(!showSettings)}
               className="text-sm px-3 py-2 rounded border border-line bg-surface text-ink hover:bg-surface-2">

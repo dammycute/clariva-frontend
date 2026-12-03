@@ -26,7 +26,7 @@ const NAV: NavSection[] = [
     { label: 'Attendance', href: '/dashboard/attendance', icon: <CheckCircle2 {...icon} /> },
     { label: 'Grades', href: '/dashboard/grades', icon: <FileText {...icon} /> },
     { label: 'Timetable', href: '/dashboard/timetable', icon: <Calendar {...icon} /> },
-    { label: 'Tests & assignments', href: '/dashboard/cbt', icon: <MonitorCheck {...icon} /> },
+    { label: 'CBT', href: '/dashboard/cbt', icon: <MonitorCheck {...icon} /> },
   ]},
   { section: 'Finance', items: [
     { label: 'Fees', href: '/dashboard/fees', icon: <Banknote {...icon} /> },

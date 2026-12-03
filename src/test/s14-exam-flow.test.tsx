@@ -33,11 +33,12 @@ function openForm() {
 }
 
 describe('step 1 uses only what the server allows', () => {
-  it('shows a card for each subject with its classes, and not the classes the teacher does not teach', () => {
+  it('lists each subject once by name, then shows only the classes the teacher teaches', () => {
     openForm();
-    expect(screen.getByText('Mathematics (JSS1)')).toBeInTheDocument();
-    expect(screen.getByText('JSS1A')).toBeInTheDocument();
+    expect(screen.getByText('Mathematics')).toBeInTheDocument();
+    expect(screen.queryByText('Mathematics (JSS1)')).toBeNull();
     fireEvent.click(screen.getByLabelText(/^Mathematics/));
+    fireEvent.click(screen.getByText('Next'));
     expect(screen.getByRole('checkbox', { name: 'JSS1A' })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'JSS1B' })).toBeNull();
   });
@@ -45,6 +46,7 @@ describe('step 1 uses only what the server allows', () => {
   it('ticks every allowed class by default and sends only those', async () => {
     openForm();
     fireEvent.click(screen.getByLabelText(/^English/));
+    fireEvent.click(screen.getByText('Next'));
     expect(screen.getAllByRole('checkbox').filter(c => (c as HTMLInputElement).checked)).toHaveLength(2);
     fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Next'));

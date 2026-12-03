@@ -14,7 +14,7 @@ const NAV: NavSection[] = [
     { label: 'My grades', href: '/student/grades', icon: <FileText {...icon} /> },
     { label: 'Attendance', href: '/student/attendance', icon: <CheckCircle2 {...icon} /> },
     { label: 'Timetable', href: '/student/timetable', icon: <Calendar {...icon} /> },
-    { label: 'Tests & assignments', href: '/student/exams', icon: <MonitorCheck {...icon} /> },
+    { label: 'CBT', href: '/student/exams', icon: <MonitorCheck {...icon} /> },
     { label: 'Announcements', href: '/student/news', icon: <Megaphone {...icon} /> },
   ]},
 ];

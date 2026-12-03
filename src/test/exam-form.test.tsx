@@ -56,34 +56,61 @@ describe('what is it', () => {
   });
 });
 
-describe('who is it for', () => {
-  it('shows only the classes that take the subject, all ticked, and suggests a name', async () => {
-    open();
-    await chooseKind('Test 1');
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's1' } });
+describe('which subject, then which classes', () => {
+  async function toSubject(kind = 'Test 1') { open(); await chooseKind(kind); }
+
+  it('lists each subject once, and shows only the classes that take it, all ticked, with a suggested name', async () => {
+    await toSubject();
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
+    fireEvent.click(screen.getByText('Next'));
     expect(screen.getByLabelText('JSS1A')).toBeChecked();
     expect(screen.getByLabelText('JSS1B')).toBeChecked();
     expect(screen.queryByLabelText('SS1A')).toBeNull();
     expect(screen.getByLabelText('Name students will see')).toHaveValue('JSS1 Mathematics Test 1, 1st Term');
   });
 
-  it('asks for a subject first, and for at least one class', async () => {
-    open();
-    await chooseKind('Assignment');
-    expect(screen.getByText(/Choose a subject first/)).toBeInTheDocument();
+  it('asks for a subject first, then for at least one class', async () => {
+    await toSubject('Assignment');
+    expect(screen.getByRole('status')).toHaveTextContent('Choose a subject.');
     expect(screen.getByText('Next')).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's1' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByLabelText('JSS1A')); fireEvent.click(screen.getByLabelText('JSS1B'));
     expect(screen.getByRole('status')).toHaveTextContent('Choose at least one class.');
   });
 
   it('keeps a name the teacher typed when the subject changes', async () => {
-    open();
-    await chooseKind('Test 2');
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's1' } });
+    await toSubject('Test 2');
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.change(screen.getByLabelText('Name students will see'), { target: { value: 'Fractions quiz' } });
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's2' } });
+    fireEvent.click(screen.getByText('Back'));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Physics' } });
+    fireEvent.click(screen.getByText('Next'));
     expect(screen.getByLabelText('Name students will see')).toHaveValue('Fractions quiz');
+  });
+});
+
+describe('a subject kept for several year groups', () => {
+  const choices = [
+    { subject: 's1', name: 'Mathematics', year_group: 'JSS1', classes: [{ id: 'c1', name: 'JSS1A' }, { id: 'c2', name: 'JSS1B' }] },
+    { subject: 's9', name: 'Mathematics', year_group: 'JSS2', classes: [{ id: 'c8', name: 'JSS2A' }] },
+  ];
+
+  it('is listed once, shows the classes grouped by year group, and saves one draft for each year group', async () => {
+    render(<ExamForm exam={null} subjects={subjects} classes={classes} choices={choices} componentsFor={() => scale}
+      term="1st Term" year="2026/2027" onClose={vi.fn()} onSaved={vi.fn()} />);
+    await chooseKind('Test 1');
+    expect(screen.getAllByLabelText('Mathematics')).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Mathematics'));
+    fireEvent.click(screen.getByText('Next'));
+    expect(screen.getByText('JSS1')).toBeInTheDocument();
+    expect(screen.getByText('JSS2')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next'));
+    fireEvent.click(screen.getByText('Save as a draft'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create.mock.calls[0][0]).toMatchObject({ subject: 's1', classes: ['c1', 'c2'], title: 'Mathematics Test 1, 1st Term (JSS1)' });
+    expect(create.mock.calls[1][0]).toMatchObject({ subject: 's9', classes: ['c8'], title: 'Mathematics Test 1, 1st Term (JSS2)' });
   });
 });
 
@@ -91,7 +118,8 @@ describe('saving', () => {
   async function toCheck(kind = 'Test 1') {
     const handlers = open();
     await chooseKind(kind);
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's1' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
+    fireEvent.click(screen.getByText('Next'));       // classes
     fireEvent.click(screen.getByText('Next'));       // when and how
     fireEvent.click(screen.getByText('Next'));       // check
     return handlers;
@@ -136,7 +164,8 @@ describe('saving', () => {
   it('has the more options tucked away, with the pass mark and shuffles', async () => {
     open();
     await chooseKind('Test 1');
-    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 's1' } });
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Mathematics' } });
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Next'));
     expect(screen.getByText('More options')).toBeInTheDocument();
     expect(screen.getByLabelText('Pass mark (%)')).toHaveValue(40);
@@ -155,7 +184,7 @@ describe('changing one that exists', () => {
   it('keeps what it was set as, and saves changes without publishing', async () => {
     open(base);
     expect(screen.getByLabelText(/^Test 2/)).toBeChecked();
-    fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next'));
+    fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next')); fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update.mock.calls[0][0]).toBe('e1');
