@@ -324,6 +324,8 @@ export const auth = {
   phoneSendCode: (phone: string) => request<{ detail: string }>('POST', '/auth/phone/send-code/', { phone }),
   phoneVerify: (phone: string, code: string) =>
     request<{ verified: boolean; phone: string }>('POST', '/auth/phone/verify/', { phone, code }),
+  /** A student or parent adds, changes or removes their own email ('' removes it). */
+  emailSet: (email: string) => request<{ email: string }>('POST', '/auth/email/set/', { email }),
   emailSendCode: () => request<{ detail: string }>('POST', '/auth/email/send-code/', {}),
   emailVerify: (code: string) => request<{ verified: boolean }>('POST', '/auth/email/verify/', { code }),
   /** Stop one kind of optional email, from the link inside it. */

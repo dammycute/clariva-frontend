@@ -104,7 +104,11 @@ function EmailCard({ me, onDone }: { me: Me; onDone: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (me.role === 'student' || me.role === 'parent') return null;   // their emails are not real addresses
+  const [editing, setEditing] = useState(false);
+  const [typed, setTyped] = useState('');
+  // A student or a parent signs in with the admission number, so an email is optional for them and they may add,
+  // change or remove it. Staff sign in with their email and cannot change it here.
+  const family = me.role === 'student' || me.role === 'parent';
 
   async function send() {
     setBusy(true); setError('');
@@ -117,6 +121,59 @@ function EmailCard({ me, onDone }: { me: Me; onDone: () => void }) {
     try { await auth.emailVerify(code.trim()); setSent(false); onDone(); }
     catch (err) { setError(err instanceof ApiError ? err.message : 'We could not check the code. Try again.'); }
     finally { setBusy(false); }
+  }
+
+  async function save(email: string) {
+    setBusy(true); setError('');
+    try {
+      await auth.emailSet(email);
+      setEditing(false); setTyped(''); setSent(false); setCode('');
+      onDone();
+    } catch (err) { setError(err instanceof ApiError ? err.message : 'We could not save the email. Try again.'); }
+    finally { setBusy(false); }
+  }
+
+  if (family) {
+    return (
+      <Card title="Email (optional)">
+        <p className="text-sm text-muted">
+          You do not need an email to sign in: you use your admission number. If you forget your password, ask your teacher
+          to reset it. You can add an email if you want one on your account.
+        </p>
+        {me.email && !editing ? (
+          <div className="space-y-3">
+            <p role="status" className="text-sm text-ink">
+              {me.email_verified ? `Your email ${me.email} is confirmed.` : `Your email is ${me.email}. It is not confirmed yet.`}
+            </p>
+            {!me.email_verified && !sent && <Button onClick={send} disabled={busy}>{busy ? 'Sending…' : 'Email me a code'}</Button>}
+            {!me.email_verified && sent && (
+              <div className="space-y-3">
+                <TextField id="acct-email-code" label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+                  value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} hint="Check your inbox and spam folder." />
+                <div className="flex gap-2">
+                  <Button onClick={confirm} disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Confirm email'}</Button>
+                  <Button variant="secondary" onClick={send} disabled={busy}>Send a new code</Button>
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => { setEditing(true); setTyped(me.email); }} disabled={busy}>Change email</Button>
+              <Button variant="ghost" onClick={() => save('')} disabled={busy}>Remove email</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <TextField id="acct-email-add" label="Your email" type="email" autoComplete="email" value={typed}
+              onChange={e => setTyped(e.target.value)} placeholder="you@example.com" />
+            <div className="flex gap-2">
+              <Button onClick={() => save(typed.trim())} disabled={busy || !typed.trim()}>{busy ? 'Saving…' : 'Save email'}</Button>
+              {editing && <Button variant="secondary" onClick={() => { setEditing(false); setTyped(''); }} disabled={busy}>Cancel</Button>}
+            </div>
+          </div>
+        )}
+        {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+      </Card>
+    );
   }
 
   return (

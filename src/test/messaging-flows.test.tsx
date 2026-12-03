@@ -183,11 +183,12 @@ describe('my account', () => {
     expect(screen.getByText(/Your email ada@school.com is confirmed/)).toBeInTheDocument();
   });
 
-  it('does not offer an email check to students, whose emails are made up', async () => {
-    auth.me.mockResolvedValue({ ...staff, role: 'student', email: 'adm1@school.clarriva.com' });
+  it('offers a student with no email a way to add one, not a code to confirm one they do not have', async () => {
+    auth.me.mockResolvedValue({ ...staff, role: 'student', email: '' });
     render(<AccountPage />);
     await screen.findByText('My account');
     expect(screen.queryByText('Email me a code')).toBeNull();
+    expect(screen.getByLabelText('Your email')).toBeInTheDocument();
   });
 
   it('says so, and does not hang, when the account cannot be loaded', async () => {
