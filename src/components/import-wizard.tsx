@@ -115,6 +115,7 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  const [sheetUrl, setSheetUrl] = useState('');
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [mapping, setMapping] = useState<Record<string, string | null>>({});
   const startConfig = (): Config => (defaultClassId ? { default_class: defaultClassId } : {});
@@ -163,10 +164,12 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
 
   async function upload() {
     const file = fileRef.current?.files?.[0];
-    if (!file && !text.trim()) { setError('Choose a file, or paste the rows.'); return; }
+    if (!file && !text.trim() && !sheetUrl.trim()) { setError('Choose a file, paste a Google Sheets link, or paste the rows.'); return; }
     const body = new FormData();
     body.append('kind', kind);
-    if (file) body.append('file', file); else body.append('text', text);
+    if (file) body.append('file', file);
+    else if (sheetUrl.trim()) body.append('sheet_url', sheetUrl.trim());
+    else body.append('text', text);
     const a = await guarded(() => request<Analysis>('POST', '/imports/', body));
     if (a) { take(a); setConfig(startConfig()); setPlan(null); setStep(a.sheets.length > 1 || a.header_row > 0 ? 'headings' : 'columns'); }
   }
@@ -249,9 +252,11 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
   const addAnyway = (config.add_duplicates as number[]) ?? [];
 
   return (
-    <Modal title={`Import ${noun}`} onClose={leave} width={980} dismissible={false}>
+    <Modal title={`Import ${noun}`} onClose={leave} width={1240} dismissible={false}>
+      <div className="px-5 pb-5 pt-2">
       <p className="text-[13px] text-muted mb-3" aria-live="polite">{STEP_TITLES[step]}</p>
-      {error && <p role="alert" className="text-sm text-danger bg-danger-soft rounded px-3 py-2 mb-3">{error}</p>}
+      {/* Stays at the top of the visible part of the box, so an error is seen without scrolling up. */}
+      {error && <p role="alert" className="sticky top-0 z-10 text-sm text-danger bg-danger-soft border border-danger/30 rounded px-3 py-2 mb-3">{error}</p>}
       {loadFailed && <LoadError what="the import tool" onRetry={loadBasics} />}
 
       {step === 'start' && !loadFailed && (
@@ -274,6 +279,13 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
             <label htmlFor="import-file" className="block text-sm font-medium mb-1.5">Choose a file (Excel or CSV)</label>
             <input ref={fileRef} id="import-file" type="file" accept=".xlsx,.csv,.tsv,.txt"
               className="block w-full text-sm border border-line rounded p-2 bg-surface" />
+          </div>
+          <div>
+            <label htmlFor="import-sheet" className="block text-sm font-medium mb-1.5">Or paste a Google Sheets link</label>
+            <input id="import-sheet" type="url" value={sheetUrl} onChange={e => setSheetUrl(e.target.value)}
+              placeholder="https://docs.google.com/spreadsheets/d/…"
+              className="w-full text-sm border border-line rounded p-2 bg-surface" />
+            <p className="text-xs text-muted mt-1">In Google Sheets press Share, choose &quot;Anyone with the link&quot; as Viewer, then copy the address. We read the sheet once; later changes to it are not picked up.</p>
           </div>
           <div>
             <label htmlFor="import-paste" className="block text-sm font-medium mb-1.5">Or paste the rows here (copy them from Excel, headings first)</label>
@@ -568,8 +580,14 @@ export function ImportWizard({ kind, defaultClassId, onClose, onDone }: { kind: 
             </div>
             <Button onClick={leave}>Close</Button>
           </div>
+          {!undone && made.length + (progress.done - failedRows.length) > 0 && (
+            <p className="text-xs text-muted">
+              Spotted a typo? Close this box and press the pencil beside {kind === 'students' ? 'the student' : 'the staff member'}. Every detail can be corrected there.
+            </p>
+          )}
         </div>
       )}
+      </div>
     </Modal>
   );
 }

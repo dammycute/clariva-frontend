@@ -32,14 +32,13 @@ export default function TeacherDashboard() {
       try {
         const cls = await api.classes.list({ teacher_id: 'me' });
         const classIds = (Array.isArray(cls) ? cls : []).map(c => c.id).filter(Boolean);
-        const stuPerClass = await Promise.all(
-          classIds.map(id => api.students.list({ class_id: String(id) }))
-        );
-        const uniqueStudentIds = new Set(stuPerClass.flat().map(s => (s as Record<string, unknown>).id));
+        // A student is in one class, so the class counts add up to the number of students.
+        const perClass = await Promise.all(classIds.map(id => api.students.count({ class_id: String(id) })));
+        const studentCount = perClass.reduce((a, n) => a + n, 0);
         const sub = await api.subjects.list({ teacher_id: 'me' });
         setStats({
           classes: classIds.length,
-          students: uniqueStudentIds.size,
+          students: studentCount,
           subjects: Array.isArray(sub) ? sub.length : 0,
           examSessions: 0,
           avgScore: 0,

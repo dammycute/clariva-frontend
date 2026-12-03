@@ -1,6 +1,7 @@
 'use client';
 
 import { useGrading } from '@/lib/use-grading';
+import { SubjectSplit } from '@/components/subject-split';
 import { useLevels } from '@/lib/use-levels';
 import { useState, useEffect } from 'react';
 import { api, auth } from '@/lib/api';
@@ -62,16 +63,9 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
     setLoading(true);
     setError('');
     try {
-      const [clsRes, stuRes, subRes, gdRes] = await Promise.all([
-        api.classes.list(),
-        api.students.list({ status: 'active' }),
-        api.subjects.list(),
-        api.grades.list(),
-      ]);
+      const [clsRes, subRes] = await Promise.all([api.classes.list(), api.subjects.list()]);
       setClsList(clsRes as Cls[]);
-      setStudents(stuRes as Student[]);
       setSubjects(subRes as Subject[]);
-      setExistingGrades(gdRes as Grade[]);
 
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load data');
@@ -81,9 +75,36 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
   }
   useEffect(() => { loadAll(); }, []);
 
+  // Only the class on the screen: its students, and its grades for this subject and term. Loading the whole
+  // school's grades for every term made this page slower every term.
+  useEffect(() => {
+    if (!selectedClass) { setStudents([]); return; }
+    let live = true;
+    api.students.list({ class_id: selectedClass, status: 'active' })
+      .then(s => { if (live) setStudents(s as Student[]); })
+      .catch(() => { if (live) setError('The students of this class could not be loaded. Try again.'); });
+    return () => { live = false; };
+  }, [selectedClass]);
+
+  const gradeParams = () => ({ class_id: selectedClass, subject: selectedSubject, term, academic_year: academicYear });
+  // The boxes appear only once the grades for what is on the screen have arrived, so a late answer can never wipe
+  // marks that were already typed.
+  const gradeKey = [selectedClass, selectedSubject, term, academicYear].join('|');
+  const [gradesFor, setGradesFor] = useState('');
+  async function reloadGrades() { setExistingGrades(await api.grades.list(gradeParams()) as Grade[]); }
+  useEffect(() => {
+    if (!selectedClass || !selectedSubject || !term) { setExistingGrades([]); setGradesFor(''); return; }
+    let live = true;
+    api.grades.list(gradeParams())
+      .then(g => { if (live) { setExistingGrades(g as Grade[]); setGradesFor(gradeKey); } })
+      .catch(() => { if (live) setError('The grades could not be loaded. Try again.'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedClass, selectedSubject, term, academicYear]);
+
   const selectedCls = clsList.find(c => String(c.id) === selectedClass);
   const yg = selectedCls?.year_group || '';
-  const { grading } = useGrading(yg || null);
+  const { grading, retry: retryGrading } = useGrading(yg || null, selectedSubject || null);
   const activeComponents = (grading?.components || []).filter(
     c => c.enabled !== false && (MARK_KEYS as readonly string[]).includes(c.key),
   );
@@ -163,7 +184,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
       }
       setSaveFailed(false);
       try {
-        setExistingGrades(await api.grades.list() as Grade[]);
+        await reloadGrades();
         onRefresh();
       } catch {
         setMessage(`${result.message} The list could not be refreshed, so reload the page.`);
@@ -221,14 +242,14 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
           classId={selectedClass} subjectId={selectedSubject} term={term} academicYear={academicYear}
           grades={existingGrades.filter(g => g.subject === selectedSubject && g.term === term
             && g.academic_year === academicYear && classStudents.some(s => s.id === g.student))}
-          onDone={() => { api.grades.list().then(d => setExistingGrades(d as Grade[])).catch(() => {}); }}
+          onDone={() => { reloadGrades().catch(() => {}); }}
         />
       )}
 
       {selectedSubject && activeComponents.length > 0 && (
         <CountsPanel classId={selectedClass} subjectId={selectedSubject} term={term} academicYear={academicYear}
           parts={activeComponents}
-          onChanged={() => { api.grades.list().then(d => setExistingGrades(d as Grade[])).catch(() => {}); }} />
+          onChanged={() => { reloadGrades().catch(() => {}); }} />
       )}
 
       {message && (
@@ -252,6 +273,7 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
             <span key={comp.key}>{comp.label}: <strong className="text-ink">/{comp.max}</strong></span>
           ))}
           <span>Total: <strong className="text-ink">/{totalMaxPossible}</strong></span>
+          {selectedSubject && <SubjectSplit subjectId={selectedSubject} scale={grading} onChanged={retryGrading} />}
         </div>
       )}
 
@@ -276,6 +298,8 @@ export default function GradeEntryTab({ onRefresh }: { onRefresh: () => void }) 
           <div className="p-8 text-center text-sm text-muted">{ygSubjects.length === 0 ? 'No subjects for this year group.' : 'Select a subject.'}</div>
         ) : classStudents.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted">No active students in this class.</div>
+        ) : gradesFor !== gradeKey ? (
+          <div role="status" className="p-8 text-center text-sm text-muted">Loading grades…</div>
         ) : (
           <table className="w-full text-xs">
             <thead>

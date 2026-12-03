@@ -9,7 +9,8 @@ import { PromoteDialog } from './promote-dialog';
 import Link from 'next/link';
 import { Search, Download, Upload, ChevronUp, Eye, Pencil, X } from 'lucide-react';
 
-interface Student { id: string; admission_no: string; first_name: string; last_name: string; gender: string | null; class_group: string | null; guardian_name: string | null; guardian_phone: string | null; student_status: string; class_name?: string; }
+interface Student { id: string; admission_no: string; first_name: string; last_name: string; gender: string | null; class_group: string | null; guardian_name: string | null; guardian_phone: string | null; guardian_email?: string | null; date_of_birth?: string | null;
+  state_of_origin?: string | null; lga_of_origin?: string | null; student_status: string; class_name?: string; }
 interface Class { id: string; name: string; }
 interface State { id: number; name: string; }
 interface LGA { id: number; name: string; }
@@ -25,7 +26,8 @@ function getColorFromName(name: string) { const i = name.split('').reduce((a, c)
 function fullName(s: { first_name: string; last_name: string }) { return `${s.first_name} ${s.last_name}`.trim(); }
 
 /** The edit form fills these from the student's record. */
-const LOADED_ON_EDIT = ['gender', 'class_group', 'guardian_name', 'guardian_phone'];
+const LOADED_ON_EDIT = ['gender', 'class_group', 'guardian_name', 'guardian_phone', 'guardian_email', 'date_of_birth', 'state_of_origin', 'lga_of_origin'];
+const STATUSES = ['active', 'suspended', 'inactive', 'graduated', 'transferred', 'withdrawn'];
 
 export default function StudentsTab() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -43,7 +45,7 @@ export default function StudentsTab() {
   const [showImport, setShowImport] = useState(false);
   const [form, setForm] = useState({
     first_name: '', last_name: '', gender: '', date_of_birth: '', state_of_origin: '', lga_of_origin: '',
-    class_group: '', guardian_name: '', guardian_phone: '', guardian_email: '',
+    class_group: '', guardian_name: '', guardian_phone: '', guardian_email: '', admission_no: '', student_status: 'active',
   });
 
   useEffect(() => {
@@ -79,12 +81,18 @@ export default function StudentsTab() {
 
   function openAdd() {
     setEditingId(null);
-    setForm({ first_name: '', last_name: '', gender: '', date_of_birth: '', state_of_origin: '', lga_of_origin: '', class_group: '', guardian_name: '', guardian_phone: '', guardian_email: '' });
+    setForm({ first_name: '', last_name: '', gender: '', date_of_birth: '', state_of_origin: '', lga_of_origin: '', class_group: '', guardian_name: '', guardian_phone: '', guardian_email: '', admission_no: '', student_status: 'active' });
     setShowModal(true);
   }
   function openEdit(s: Student) {
     setEditingId(s.id);
-    setForm({ first_name: s.first_name, last_name: s.last_name, gender: s.gender || '', date_of_birth: '', state_of_origin: '', lga_of_origin: '', class_group: s.class_group || '', guardian_name: s.guardian_name || '', guardian_phone: s.guardian_phone || '', guardian_email: '' });
+    // Everything the record holds is shown, so a typo from an import can be seen and corrected.
+    setForm({
+      first_name: s.first_name, last_name: s.last_name, gender: s.gender || '', date_of_birth: s.date_of_birth || '',
+      state_of_origin: s.state_of_origin || '', lga_of_origin: s.lga_of_origin || '', class_group: s.class_group || '',
+      guardian_name: s.guardian_name || '', guardian_phone: s.guardian_phone || '', guardian_email: s.guardian_email || '',
+      admission_no: s.admission_no || '', student_status: (s.student_status || 'active').toLowerCase(),
+    });
     setShowModal(true);
   }
 
@@ -223,6 +231,22 @@ export default function StudentsTab() {
                   <label className="block text-xs font-semibold text-muted mb-1">Last name</label>
                   <input value={form.last_name} onChange={e => setForm({ ...form, last_name: e.target.value })} required
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="stu-admission" className="block text-xs font-semibold text-muted mb-1">Admission number</label>
+                  <input id="stu-admission" value={form.admission_no} onChange={e => setForm({ ...form, admission_no: e.target.value })}
+                    placeholder={editingId ? '' : 'Made for you if left empty'}
+                    className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
+                  {editingId && <p className="text-[11px] text-muted mt-1">The student signs in with this number.</p>}
+                </div>
+                <div>
+                  <label htmlFor="stu-status" className="block text-xs font-semibold text-muted mb-1">Status</label>
+                  <select id="stu-status" value={form.student_status} onChange={e => setForm({ ...form, student_status: e.target.value })}
+                    className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface capitalize">
+                    {STATUSES.map(st => <option key={st} value={st}>{st}</option>)}
+                  </select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">

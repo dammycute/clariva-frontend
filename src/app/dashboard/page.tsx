@@ -8,7 +8,7 @@ import { SummaryStrip, Stat, StatSkeleton, Panel } from '@/components/ui/summary
 import { SetupGuide } from '@/components/setup-guide';
 import { SetupNext } from '@/components/setup-next';
 import { useSetupStatus } from '@/lib/use-setup-status';
-import { billing, type BillingStatus } from '@/lib/billing';
+import { billing, blockedReason, type BillingStatus } from '@/lib/billing';
 
 type Student = { id: string; first_name: string; last_name: string; admission_no: string; class_name?: string; student_status: string };
 
@@ -64,7 +64,7 @@ export default function DashboardHome() {
 
         // The recent-students list is locked before payment; the figures above still show.
         try {
-          const s = await api.students.list({ status: 'active' });
+          const s = await api.students.firstPage(5, { status: 'active' });
           setRecentStudents((Array.isArray(s) ? s as Student[] : []).slice(0, 5));
         } catch { setRecentStudents([]); }
       } catch (err) {
@@ -206,7 +206,7 @@ export default function DashboardHome() {
         <SetupGuide
           status={setup.status}
           unpaid={Boolean(billingStatus?.enforce && billingStatus.state === 'pending')}
-          canPay={Boolean(billingStatus?.can_pay)} payBlockedReason={billingStatus?.blocked_reason}
+          canPay={Boolean(billingStatus?.can_pay)} payBlockedReason={billingStatus ? blockedReason(billingStatus) : null}
           onPay={() => { setGuideOpen(false); window.location.assign('/dashboard/pay'); }}
           onClose={() => setGuideOpen(false)} />
       )}

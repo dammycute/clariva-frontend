@@ -38,7 +38,19 @@ export function Modal({
       else if (!e.shiftKey && document.activeElement === lastItem) { e.preventDefault(); firstItem.focus(); }
     };
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); opener?.focus?.(); };
+
+    // A new or changed error message scrolls into view, so it is never hidden above a long form.
+    let lastAlert = '';
+    const showAlert = () => {
+      const alert = panel?.querySelector<HTMLElement>('[role="alert"]');
+      const text = alert?.textContent ?? '';
+      if (alert && text && text !== lastAlert) alert.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      lastAlert = text;
+    };
+    const watcher = panel ? new MutationObserver(showAlert) : null;
+    if (panel) watcher?.observe(panel, { childList: true, subtree: true, characterData: true });
+
+    return () => { document.removeEventListener('keydown', onKey); watcher?.disconnect(); opener?.focus?.(); };
     // onClose changes every render in most callers; the listener only needs the latest one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
