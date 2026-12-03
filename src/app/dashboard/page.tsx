@@ -9,6 +9,7 @@ import { SetupGuide } from '@/components/setup-guide';
 import { SetupNext } from '@/components/setup-next';
 import { useSetupStatus } from '@/lib/use-setup-status';
 import { billing, blockedReason, type BillingStatus } from '@/lib/billing';
+import { TermChangedNotice, type SessionInfo } from '@/components/term-changed-notice';
 
 type Student = { id: string; first_name: string; last_name: string; admission_no: string; class_name?: string; student_status: string };
 
@@ -35,7 +36,8 @@ export default function DashboardHome() {
   const setup = useSetupStatus();
   const [billingStatus, setBillingStatus] = useState<BillingStatus | null>(null);
   const [recentStudents, setRecentStudents] = useState<Student[]>([]);
-  const [school, setSchool] = useState<{ name: string; current_term: string; current_academic_year: string } | null>(null);
+  const [school, setSchool] = useState<({ name: string; current_term: string; current_academic_year: string; id?: string } & SessionInfo) | null>(null);
+  const [role, setRole] = useState('');
 
   useEffect(() => { billing.status().then(setBillingStatus).catch(() => undefined); }, []);
 
@@ -47,10 +49,11 @@ export default function DashboardHome() {
 
         const [analysis, schoolInfo] = await Promise.all([
           api.analytics.get(me.school_id),
-          api.schools.get(me.school_id) as Promise<{ name: string; current_term: string; current_academic_year: string }>,
+          api.schools.get(me.school_id) as Promise<{ name: string; current_term: string; current_academic_year: string } & SessionInfo>,
         ]);
 
-        setSchool(schoolInfo);
+        setSchool({ ...schoolInfo, id: String(me.school_id) });
+        setRole(me.role);
         setStats({
           students: analysis.students,
           staff: analysis.staff,
@@ -110,6 +113,8 @@ export default function DashboardHome() {
           {' · '}{new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
       </header>
+
+      {school && <TermChangedNotice school={school} canChange={role === 'school_admin'} onChanged={s => setSchool(prev => prev ? { ...prev, ...s } : prev)} />}
 
       <SetupNext status={setup.status} failed={setup.failed} unpaid={Boolean(billingStatus?.enforce && billingStatus.state === 'pending')}
         onRetry={setup.reload} onShowAll={() => setGuideOpen(true)} />

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, auth } from '@/lib/api';
 import { LevelsSettings } from '@/components/levels-settings';
+import { shiftSession } from '@/lib/session-guess';
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
 
@@ -35,6 +36,15 @@ export default function SettingsPage() {
     setLoading(false);
   }
   useEffect(() => { loadSchool(); }, []);
+
+  function autoValues(offset: number) {
+    const now = shiftSession(offset);
+    return { session_offset: offset, current_term: now.term, current_academic_year: now.session };
+  }
+
+  function moveTerm(step: number) {
+    setSchool(prev => prev ? { ...prev, ...autoValues((Number(prev.session_offset) || 0) + step) } : prev);
+  }
 
   function update(field: string, value: unknown) {
     setSchool(prev => prev ? { ...prev, [field]: value } : prev);
@@ -112,6 +122,31 @@ export default function SettingsPage() {
 
         <div className="bg-surface border border-line rounded p-5">
           <h2 className="text-sm font-semibold text-ink mb-4">Current Session</h2>
+          <label className="flex items-start gap-2.5 cursor-pointer mb-4">
+            <input type="checkbox" checked={Boolean(school?.session_auto)}
+              onChange={e => setSchool(prev => prev ? { ...prev, session_auto: e.target.checked, ...(e.target.checked ? autoValues(Number(prev.session_offset) || 0) : {}) } : prev)}
+              className="w-4 h-4 mt-0.5 rounded border-line text-brand focus:ring-brand" />
+            <span className="text-sm text-ink">
+              Automatic
+              <span className="block text-xs text-muted mt-0.5">The term and session follow the date, so nobody has to change them each term or year.</span>
+            </span>
+          </label>
+          {school?.session_auto ? (
+            <div>
+              <p className="text-base font-semibold text-ink" aria-live="polite">{school.current_term as string}, {school.current_academic_year as string}</p>
+              <div className="flex items-center gap-2 mt-2">
+                <button type="button" aria-label="One term earlier" onClick={() => moveTerm(-1)}
+                  className="h-9 w-9 rounded border border-line text-lg leading-none hover:bg-page">−</button>
+                <button type="button" aria-label="One term later" onClick={() => moveTerm(1)}
+                  className="h-9 w-9 rounded border border-line text-lg leading-none hover:bg-page">+</button>
+                <span className="text-xs text-muted">
+                  {Number(school.session_offset) === 0 ? 'Following the date.'
+                    : `${Math.abs(Number(school.session_offset))} term${Math.abs(Number(school.session_offset)) === 1 ? '' : 's'} ${Number(school.session_offset) < 0 ? 'behind' : 'ahead of'} the usual dates. Kept for next year too.`}
+                </span>
+              </div>
+              <p className="text-xs text-muted mt-2">Use − if your school starts its term later than the usual dates, and + if earlier. Press Save to keep it.</p>
+            </div>
+          ) : (
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label htmlFor="current-term" className="block text-xs font-semibold text-muted mb-1">Current Term</label>
@@ -128,6 +163,7 @@ export default function SettingsPage() {
               <p id="academic-year-hint" className="text-xs text-muted mt-1">Write it like 2026/2027. Every page starts on this term and year.</p>
             </div>
           </div>
+          )}
         </div>
 
         <div className="bg-surface border border-line rounded p-5">
