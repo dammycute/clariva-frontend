@@ -20,5 +20,5 @@ const NAV: NavSection[] = [
 ];
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
-  return <PortalShell nav={NAV}>{children}</PortalShell>;
+  return <PortalShell nav={NAV} bell>{children}</PortalShell>;
 }
