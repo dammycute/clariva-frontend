@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { portal, type News } from '@/lib/api';
 import { LoadError } from '@/components/load-error';
 import { Button } from '@/components/ui/button';
@@ -12,12 +12,22 @@ export function NewsFeed({ onChange }: { onChange?: (unread: number) => void }) 
   const [news, setNews] = useState<News | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const wanted = useRef<string | null>(null);          // the one the bell sent us to (?open=...), opened once it has loaded
+  useEffect(() => { wanted.current = new URLSearchParams(window.location.search).get('open'); }, []);
 
   const load = useCallback(() => {
     setFailed(false);
     portal.news().then(n => { setNews(n); onChange?.(n.unread); }).catch(() => setFailed(true));
   }, [onChange]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const id = wanted.current;
+    const item = id && news?.items.find(i => i.id === id);
+    if (!item) return;
+    wanted.current = null;
+    toggle(item.id, item.read);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [news]);
 
   async function toggle(id: string, wasRead: boolean) {
     const opening = open !== id;
@@ -25,6 +35,7 @@ export function NewsFeed({ onChange }: { onChange?: (unread: number) => void }) 
     if (opening && !wasRead) {
       try {
         await portal.readNews(id);
+        window.dispatchEvent(new Event('inbox-changed'));            // the bell counts again
         setNews(n => {
           if (!n) return n;
           const items = n.items.map(i => (i.id === id ? { ...i, read: true } : i));
@@ -37,7 +48,7 @@ export function NewsFeed({ onChange }: { onChange?: (unread: number) => void }) 
   }
 
   async function readAll() {
-    try { await portal.readAllNews(); load(); } catch { /* the list stays as it was */ }
+    try { await portal.readAllNews(); window.dispatchEvent(new Event('inbox-changed')); load(); } catch { /* the list stays as it was */ }
   }
 
   if (failed) return <LoadError what="the announcements" onRetry={load} />;

@@ -1,5 +1,5 @@
 /** Plan S6 and S7: the setup checklist from real data, the class builder, the sign-in details screen. */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.fn();
@@ -115,6 +115,27 @@ describe('the class builder', () => {
     fireEvent.change(box, { target: { value: 'A-D' } });
     expect(screen.queryByText(/This will create 2 classes/)).toBeNull();
     expect(screen.getByText('Create the classes')).toBeDisabled();
+  });
+
+  it('lets a level have one class with no arm, such as Creche or Primary 1', async () => {
+    request.mockResolvedValue({ will_create: [{ name: 'Primary 1', level: 'Primary 1' }], already_exist: [], count: 1, created: false });
+    render(<ClassBuilder existing={[]} onClose={() => {}} onDone={() => {}} />);
+    await screen.findByLabelText('Primary 1');
+    const row = screen.getByLabelText('Primary 1').parentElement as HTMLElement;
+    fireEvent.click(within(row).getByLabelText('No arms'));
+    expect((screen.getByLabelText('Primary 1') as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText('Show what will be made'));
+    await screen.findByText(/This will create 1 class/);
+    expect(request).toHaveBeenCalledWith('POST', '/classes/build/', { levels: [{ level: 'Primary 1', arms: '', single: true }], preview: true });
+  });
+
+  it('can switch every level to no arms at once', async () => {
+    render(<ClassBuilder existing={[]} onClose={() => {}} onDone={() => {}} />);
+    fireEvent.click(await screen.findByText('No arms for every level'));
+    const boxes = screen.getAllByLabelText('No arms') as HTMLInputElement[];
+    expect(boxes.length).toBeGreaterThan(1);
+    expect(boxes.every(b => b.checked)).toBe(true);
+    expect(screen.getByText('Show what will be made')).not.toBeDisabled();
   });
 
   it('fills the same arms into every level', async () => {
