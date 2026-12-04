@@ -20,12 +20,15 @@ export function ClassBuilder({ existing, onClose, onDone }: {
 }) {
   const { levels, ready, failed, retry } = useLevels();
   const [arms, setArms] = useState<Record<string, string>>({});
+  const [single, setSingle] = useState<Record<string, boolean>>({});          // a level with one class and no arms
   const [same, setSame] = useState('');
   const [preview, setPreview] = useState<{ for: string; data: Preview } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const entries = useMemo(() => levels.filter(l => (arms[l.name] ?? '').trim()).map(l => ({ level: l.name, arms: arms[l.name].trim() })), [levels, arms]);
+  const entries = useMemo(() => levels
+    .filter(l => single[l.name] || (arms[l.name] ?? '').trim())
+    .map(l => (single[l.name] ? { level: l.name, arms: '', single: true } : { level: l.name, arms: arms[l.name].trim() })), [levels, arms, single]);
   const key = JSON.stringify(entries);
   const fresh = preview?.for === key;
 
@@ -55,7 +58,7 @@ export function ClassBuilder({ existing, onClose, onDone }: {
       <div className="px-5 pb-5 space-y-4">
         <p className="text-sm text-muted">
           For each level, type the arms: <strong>A-C</strong> (A, B, C), <strong>3</strong> (the same), or names such as <strong>Gold, Blue</strong>.
-          Leave a level empty to skip it. You will see what will be made before anything is saved.
+          Tick &quot;No arms&quot; for a level with just one class, like Creche or Primary 1. Leave a level empty to skip it. You will see what will be made before anything is saved.
         </p>
         {failed && <LoadError what="your levels" onRetry={retry} />}
         {!failed && ready && levels.length === 0 && <p className="text-sm text-muted">No level is switched on. Turn some on in Settings first.</p>}
@@ -68,14 +71,21 @@ export function ClassBuilder({ existing, onClose, onDone }: {
                   className="px-3 py-2 rounded border border-line text-sm bg-surface outline-none focus:border-brand" />
               </div>
               <Button variant="secondary" className="h-10" disabled={!same.trim()}
-                onClick={() => setArms(Object.fromEntries(levels.map(l => [l.name, same.trim()])))}>Fill them all</Button>
+                onClick={() => { setArms(Object.fromEntries(levels.map(l => [l.name, same.trim()]))); setSingle({}); }}>Fill them all</Button>
+              <Button variant="secondary" className="h-10"
+                onClick={() => { setSingle(Object.fromEntries(levels.map(l => [l.name, true]))); setArms({}); }}>No arms for every level</Button>
             </div>
             <div className="border border-line rounded divide-y divide-line max-h-[340px] overflow-y-auto">
               {levels.map(l => (
                 <div key={l.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                   <label htmlFor={`arms-${l.id}`} className="w-28 text-sm font-medium text-ink">{l.name}</label>
-                  <input id={`arms-${l.id}`} value={arms[l.name] ?? ''} onChange={e => setArms(a => ({ ...a, [l.name]: e.target.value }))}
-                    placeholder="A-C" className="w-40 px-3 py-1.5 rounded border border-line text-sm bg-surface outline-none focus:border-brand" />
+                  <input id={`arms-${l.id}`} value={single[l.name] ? '' : arms[l.name] ?? ''} disabled={!!single[l.name]}
+                    onChange={e => setArms(a => ({ ...a, [l.name]: e.target.value }))}
+                    placeholder="A-C" className="w-40 px-3 py-1.5 rounded border border-line text-sm bg-surface outline-none focus:border-brand disabled:bg-page" />
+                  <label className="flex items-center gap-1.5 text-xs text-ink">
+                    <input type="checkbox" checked={!!single[l.name]} onChange={e => setSingle(s => ({ ...s, [l.name]: e.target.checked }))} />
+                    No arms
+                  </label>
                   <span className="text-xs text-muted">{have(l.name).length ? `Already has ${have(l.name).join(', ')}` : 'No classes yet'}</span>
                 </div>
               ))}

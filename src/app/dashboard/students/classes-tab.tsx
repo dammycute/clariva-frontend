@@ -29,7 +29,7 @@ export default function ClassesTab() {
   const [showBuilder, setShowBuilder] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: '' });
-  const [arms, setArms] = useState<string[]>(['A']);
+  const [arms, setArms] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState('');
   const [confirm, setConfirm] = useState<{ id: string; name: string } | null>(null);
   const [creatingAccounts, setCreatingAccounts] = useState<string | null>(null);
@@ -58,7 +58,7 @@ export default function ClassesTab() {
     setEditingId(null);
     setSubmitError('');
     setForm({ name: '', year_group: '', arm: '', form_teacher: '', academic_year: schoolTerm.academicYear });
-    setArms(['A']);
+    setArms([]);
     setShowModal(true);
   }
   function openEdit(c: Class) {
@@ -94,8 +94,8 @@ export default function ClassesTab() {
     e.preventDefault();
     setSubmitError('');
     if (editingId && duplicateName) return;
-    if (!editingId && (!form.year_group || arms.length === 0)) {
-      setSubmitError('Choose a year group and at least one arm.');
+    if (!editingId && !form.year_group) {
+      setSubmitError('Choose a year group.');
       return;
     }
     try {
@@ -248,7 +248,7 @@ export default function ClassesTab() {
               </div>
               {!editingId && (
                 <div>
-                  <label className="block text-xs font-semibold text-muted mb-1">Arms</label>
+                  <label className="block text-xs font-semibold text-muted mb-1">Arms (optional)</label>
                   <div className="flex flex-wrap gap-2">
                     {ARMS.map(a => (
                       <button type="button" key={a} onClick={() => toggleArm(a)} aria-pressed={arms.includes(a)}
@@ -264,7 +264,7 @@ export default function ClassesTab() {
                   <p className="text-xs text-muted mt-2">
                     {namesToCreate.length > 0
                       ? <>Will create <strong className="text-ink">{namesToCreate.join(', ')}</strong>.</>
-                      : 'Tick every arm this level has.'}
+                      : 'Choose a year group. Tick the arms it has, or tick none for a single class with no arm.'}
                     {existingNames.length > 0 && <> {existingNames.join(', ')} already exist and will be skipped.</>}
                   </p>
                 </div>
