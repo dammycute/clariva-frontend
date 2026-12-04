@@ -35,5 +35,5 @@ const NAV: NavSection[] = [
 ];
 
 export default function PrincipalLayout({ children }: { children: React.ReactNode }) {
-  return <PortalShell nav={NAV} showSchool>{children}</PortalShell>;
+  return <PortalShell nav={NAV} showSchool bell>{children}</PortalShell>;
 }
