@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Section, Figure } from '@/components/ui/report';
 import { Walkthrough } from '@/components/walkthrough';
 import { Logo } from '@/components/logo';
+import NotificationBell from '@/components/notification-bell';
 
 interface NotificationItem {
   id: string; type: string; title: string; message: string; read: boolean; created_at: string;
@@ -73,7 +74,10 @@ export default function GuardianDashboard() {
   const header = (
     <header className="flex items-center justify-between mb-10">
       <Logo className="h-6 w-auto" />
-      <Button variant="secondary" onClick={handleLogout} className="h-9 px-3">Sign out</Button>
+      <div className="flex items-center gap-2">
+        <NotificationBell />
+        <Button variant="secondary" onClick={handleLogout} className="h-9 px-3">Sign out</Button>
+      </div>
     </header>
   );
 

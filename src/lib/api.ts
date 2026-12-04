@@ -453,6 +453,13 @@ export interface PortalPayments {
 export interface NewsItem { id: string; title: string; body: string; published_at: string; by: string; read: boolean }
 export interface News { unread: number; items: NewsItem[] }
 
+/** One line in the bell: a notice made for this person, or an announcement meant for them. */
+export interface InboxItem {
+  id: string; kind: 'notification' | 'announcement'; type: string; title: string; message: string;
+  link: string; read: boolean; at: string;
+}
+export interface Inbox { unread: number; items: InboxItem[] }
+
 export const portal = {
   children: () => request<Array<{
     id: string; full_name: string; admission_no: string; class_name: string | null;
@@ -468,6 +475,10 @@ export const portal = {
   news: () => request<News>('GET', '/portal/announcements/'),
   readNews: (id: string) => request<{ read: boolean }>('POST', `/portal/announcements/${id}/read/`),
   readAllNews: () => request<{ read: number }>('POST', '/portal/announcements/read_all/'),
+  /** The bell: own notices and announcements together, with a true unread count. */
+  inbox: () => request<Inbox>('GET', '/portal/inbox/'),
+  readInboxItem: (kind: InboxItem['kind'], id: string) => request<{ read: boolean }>('POST', '/portal/inbox/read/', { kind, id }),
+  readAllInbox: () => request<{ read: number }>('POST', '/portal/inbox/read_all/'),
   /** A parent's view of one child's bills and payments. */
   payments: (child: string) =>
     request<PortalPayments>('GET', `/portal/payments/?child=${encodeURIComponent(child)}`),
