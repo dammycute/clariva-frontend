@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreNav } from '@/lib/centre';
+import { centreNav, schoolNav } from '@/lib/centre';
 
 const nav = [
   { section: '', items: [{ label: 'Dashboard', href: '/principal', icon: null }] },
@@ -28,5 +28,17 @@ describe('centre menu', () => {
   it('uses the centre words', () => {
     expect(labels).toEqual(['Dashboard', 'Batches', 'Tutors']);
     expect(menu.map(s => s.section)).toContain('Centre');
+  });
+});
+
+describe('centre-only items', () => {
+  const withPractice = [{ section: '', items: [
+    { label: 'CBT', href: '/student/exams', icon: null },
+    { label: 'Past questions', href: '/student/practice', icon: null, centreOnly: true },
+  ]}];
+
+  it('shows them to a centre and hides them from a school', () => {
+    expect(centreNav(withPractice)[0].items.map(i => i.label)).toContain('Past questions');
+    expect(schoolNav(withPractice)[0].items.map(i => i.label)).toEqual(['CBT']);
   });
 });

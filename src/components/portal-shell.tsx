@@ -8,7 +8,7 @@ import NotificationBell from '@/components/notification-bell';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Walkthrough } from '@/components/walkthrough';
 import { Logo } from '@/components/logo';
-import { centreNav } from '@/lib/centre';
+import { centreNav, schoolNav } from '@/lib/centre';
 
 const LAST_USER = 'portal-last-user';
 
@@ -126,7 +126,7 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
 
   return (
     <div className="h-dvh flex overflow-hidden bg-page">
-      <Sidebar sections={centre ? centreNav(nav) : nav} header={header} footer={footer} />
+      <Sidebar sections={centre ? centreNav(nav) : schoolNav(nav)} header={header} footer={footer} />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-12 bg-surface border-b border-line flex items-center justify-between lg:justify-end px-4 sm:px-6 shrink-0">
           <Logo className="lg:hidden h-5 w-auto" />

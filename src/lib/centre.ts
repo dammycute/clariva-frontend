@@ -31,3 +31,10 @@ export function centreNav(nav: NavSection[]): NavSection[] {
     }))
     .filter(s => s.items.length > 0);
 }
+
+/** The menu for a school: items made only for centres taken out. */
+export function schoolNav(nav: NavSection[]): NavSection[] {
+  return nav
+    .map(s => ({ ...s, items: s.items.filter(i => !i.centreOnly) }))
+    .filter(s => s.items.length > 0);
+}

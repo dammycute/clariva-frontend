@@ -10,6 +10,8 @@ export interface NavItem {
   label: string;
   href: string;
   icon: ReactNode;
+  /** Only for tutorial centres (see lib/centre.ts). */
+  centreOnly?: boolean;
 }
 
 export interface NavSection {
