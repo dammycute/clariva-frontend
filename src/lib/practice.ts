@@ -15,6 +15,8 @@ export interface Paper {
 
 export interface PracticeQuestion {
   id: string; number: number | null; year: number | null; topic: string; text: string;
+  /** A reading or gap-fill passage (or a shared instruction) that goes with this question; '' when none. */
+  passage?: string;
   options: Record<string, string>; figure: string; your_choice: string | null;
   /** Only there once the server has revealed it (after answering, or after a mock ends). */
   correct?: boolean | null; answer?: string; explanation?: string;

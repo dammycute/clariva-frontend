@@ -126,6 +126,16 @@ export default function PracticeRunPage({ params }: { params: Promise<{ id: stri
         <p className="text-[13px] text-muted mb-2">
           {q.year ? `${attempt.exam.toUpperCase()} ${q.year}, question ${q.number}` : `Question ${index + 1}`}{q.topic ? ` · ${q.topic}` : ''}
         </p>
+        {q.passage && (q.passage.length > 300 ? (
+          <section aria-label="Passage" className="mb-4 rounded border border-line bg-surface-2 p-3 sm:p-4">
+            <h2 className="text-[13px] font-semibold text-ink mb-2">Read the passage</h2>
+            <div className="max-h-72 overflow-y-auto pr-1">
+              <MathText text={q.passage} className="block text-sm text-ink leading-relaxed" />
+            </div>
+          </section>
+        ) : (
+          <MathText text={q.passage} className="block mb-2 text-sm text-muted leading-relaxed" />
+        ))}
         <MathText text={q.text} className="block text-[15px] text-ink leading-relaxed" />
         {q.figure && (
           // eslint-disable-next-line @next/next/no-img-element
