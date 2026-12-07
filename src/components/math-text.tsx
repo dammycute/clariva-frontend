@@ -9,14 +9,15 @@ import { Fragment, useMemo } from 'react';
  * maths parts are drawn by KaTeX, which escapes what it is given and runs no commands that load anything.
  */
 export function MathText({ text, className }: { text: string; className?: string }) {
-  const parts = useMemo(() => text.split(/(\$[^$]+\$)/g).filter(Boolean).map(part => {
-    if (part.length > 2 && part.startsWith('$') && part.endsWith('$')) {
+  // `\$` is a plain dollar sign (money), in text and inside maths.
+  const parts = useMemo(() => text.split(/((?<!\\)\$(?:\\\$|[^$])+?(?<!\\)\$)/g).filter(Boolean).map(part => {
+    if (part.length > 2 && part.startsWith('$') && part.endsWith('$') && !part.endsWith('\\$')) {
       const tex = part.slice(1, -1);
       // Inline fractions are tiny on a phone; draw them full size.
       const sized = tex.includes('\\frac') ? `\\displaystyle ${tex}` : tex;
       return { html: katex.renderToString(sized, { throwOnError: false, output: 'html' }) };
     }
-    return { text: part };
+    return { text: part.replace(/\\\$/g, '$') };
   }), [text]);
 
   return (
