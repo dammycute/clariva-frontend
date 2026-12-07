@@ -8,6 +8,8 @@ export interface Paper {
   exam: string; exam_name: string; subject: string; questions: number;
   years: { year: number; questions: number }[];
   topics: { topic: string; questions: number }[];
+  /** The topics grouped by syllabus section, in syllabus order. */
+  sections: { section: string; questions: number; topics: { topic: string; questions: number }[] }[];
   mock: { questions: number; minutes: number };
 }
 
@@ -24,7 +26,7 @@ export interface Attempt {
   questions?: PracticeQuestion[]; answered?: number;
 }
 
-export interface ScoreRow { exam: string; subject: string; topic?: string; answered: number; right: number; percent: number }
+export interface ScoreRow { exam: string; subject: string; topic?: string; section?: string; answered: number; right: number; percent: number }
 
 export interface Progress {
   student: { id: string; name: string };
@@ -34,7 +36,7 @@ export interface Progress {
 export const practice = {
   catalog: () => request<Paper[]>('GET', '/practice/catalog/'),
   recent: () => request<Attempt[]>('GET', '/practice/attempts/'),
-  start: (body: { exam: string; subject: string; mode: Mode; year?: number; topic?: string; count?: number }) =>
+  start: (body: { exam: string; subject: string; mode: Mode; year?: number; topic?: string; section?: string; count?: number }) =>
     request<Attempt>('POST', '/practice/attempts/', body),
   get: (id: string) => request<Attempt>('GET', `/practice/attempts/${id}/`),
   answer: (id: string, question: string, choice: string) =>

@@ -18,7 +18,8 @@ export default function PracticePage() {
   const [paperKey, setPaperKey] = useState('');
   const [mode, setMode] = useState<Mode>('year');
   const [year, setYear] = useState('');
-  const [topic, setTopic] = useState('');
+  const [section, setSection] = useState('');
+  const [topic, setTopic] = useState('');   // '' = every topic in the section
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
 
@@ -31,6 +32,7 @@ export default function PracticePage() {
   }, []);
 
   const paper = papers?.find(p => `${p.exam}|${p.subject}` === paperKey);
+  const group = paper?.sections.find(g => g.section === section) ?? paper?.sections[0];
 
   async function start() {
     if (!paper) return;
@@ -40,7 +42,7 @@ export default function PracticePage() {
       const attempt = await practice.start({
         exam: paper.exam, subject: paper.subject, mode,
         ...(mode === 'year' ? { year: Number(year || paper.years[0]?.year) } : {}),
-        ...(mode === 'topic' ? { topic: topic || paper.topics[0]?.topic } : {}),
+        ...(mode === 'topic' ? (topic ? { topic } : { section: group?.section }) : {}),
       });
       router.push(`/student/practice/${attempt.id}`);
     } catch (err) {
@@ -69,7 +71,7 @@ export default function PracticePage() {
         <section className="border border-line rounded bg-surface p-4 sm:p-5 space-y-4">
           <div>
             <label htmlFor="paper" className="block text-sm font-medium text-ink mb-1.5">Exam and subject</label>
-            <select id="paper" value={paperKey} onChange={e => { setPaperKey(e.target.value); setYear(''); setTopic(''); }} className={field}>
+            <select id="paper" value={paperKey} onChange={e => { setPaperKey(e.target.value); setYear(''); setSection(''); setTopic(''); }} className={field}>
               {papers.map(p => (
                 <option key={`${p.exam}|${p.subject}`} value={`${p.exam}|${p.subject}`}>
                   {p.exam_name} {p.subject} ({p.questions} questions)
@@ -102,13 +104,22 @@ export default function PracticePage() {
               <p className="text-[13px] text-muted mt-1.5">The whole paper in order. You see the answer after each question.</p>
             </div>
           )}
-          {paper && mode === 'topic' && (
-            <div>
-              <label htmlFor="topic" className="block text-sm font-medium text-ink mb-1.5">Topic</label>
-              <select id="topic" value={topic} onChange={e => setTopic(e.target.value)} className={field}>
-                {paper.topics.map(t => <option key={t.topic} value={t.topic}>{t.topic} ({t.questions})</option>)}
-              </select>
-              <p className="text-[13px] text-muted mt-1.5">Up to 20 questions from all years. You see the answer after each question.</p>
+          {paper && group && mode === 'topic' && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="section" className="block text-sm font-medium text-ink mb-1.5">Syllabus section</label>
+                <select id="section" value={group.section} onChange={e => { setSection(e.target.value); setTopic(''); }} className={field}>
+                  {paper.sections.map(g => <option key={g.section} value={g.section}>{g.section} ({g.questions})</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="topic" className="block text-sm font-medium text-ink mb-1.5">Topic</label>
+                <select id="topic" value={topic} onChange={e => setTopic(e.target.value)} className={field}>
+                  <option value="">All topics in this section ({group.questions})</option>
+                  {group.topics.map(t => <option key={t.topic} value={t.topic}>{t.topic} ({t.questions})</option>)}
+                </select>
+                <p className="text-[13px] text-muted mt-1.5">Up to 20 questions from all years. You see the answer after each question.</p>
+              </div>
             </div>
           )}
           {paper && mode === 'mock' && (
