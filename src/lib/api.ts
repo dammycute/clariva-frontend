@@ -300,7 +300,7 @@ export const auth = {
   async me() {
     return request<{
       id: number; email: string; first_name: string; last_name: string; phone: string | null;
-      role: string; school_id: number | null; must_change_password?: boolean; walkthrough_done?: boolean | null;
+      role: string; school_id: number | null; must_change_password?: boolean; walkthrough_done?: boolean | null; is_centre?: boolean;
     }>('GET', '/auth/me/');
   },
   async finishWalkthrough() {

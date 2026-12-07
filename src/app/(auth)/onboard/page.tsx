@@ -18,7 +18,8 @@ import { Button } from '@/components/ui/button';
 import { TextField, PasswordField } from '@/components/ui/text-field';
 import { cn } from '@/lib/utils';
 
-const SCHOOL_TYPES = ['Secondary (JSS & SSS)', 'Primary', 'Nursery', 'Mixed (Primary & Secondary)'] as const;
+// 'Tutorial centre' must match TUTORIAL_CENTRE in backend/apps/schools/centres.py.
+const SCHOOL_TYPES = ['Secondary (JSS & SSS)', 'Primary', 'Nursery', 'Mixed (Primary & Secondary)', 'Tutorial centre'] as const;
 const STEP_TITLES = ['School details', 'Administrator', 'Password'];
 
 function calcStrength(pw: string): { label: string; color: string; pct: number } {
@@ -369,7 +370,7 @@ export default function OnboardPage() {
           </div>
 
           <fieldset>
-            <legend className="block text-sm font-medium text-ink mb-1.5">School type</legend>
+            <legend className="block text-sm font-medium text-ink mb-1.5">School or centre type</legend>
             <div className="grid grid-cols-2 gap-2">
               {SCHOOL_TYPES.map(t => (
                 <label key={t} className={cn(

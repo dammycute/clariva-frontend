@@ -20,6 +20,8 @@ const RESERVED_SUBDOMAINS = new Set([
   'mail', 'smtp', 'cdn', 'static', 'assets', 'docs', 'help', 'support',
   'status', 'billing', 'pay', 'payments', 'school', 'schools', 'clariva', 'clarriva',
   'test', 'api-test', 'staging', 'dev',
+  // Tutorial centres' front page, and names we may use for it.
+  'tms', 'centres', 'centre', 'prep',
 ]);
 
 /** The school named by the address the browser used, or '' for the main site. */
