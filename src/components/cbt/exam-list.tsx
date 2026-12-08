@@ -18,7 +18,11 @@ export interface Exam {
   shuffle_questions: boolean; shuffle_options: boolean; time_limit_enforced: boolean;
   release_mode: 'immediate' | 'on_release'; results_released: boolean; component: string | null;
   term: string | null; academic_year: string | null;
+  /** Tutorial centres: 'jamb' (several subjects, scored out of 400), 'waec', or 'standard'. */
+  format?: ExamFormat; calculator?: boolean; show_explanations?: boolean;
 }
+
+export type ExamFormat = 'standard' | 'jamb' | 'waec';
 
 interface Subject { id: string; name: string; year_group: string | null; }
 interface Class { id: string; name: string; year_group: string | null; }

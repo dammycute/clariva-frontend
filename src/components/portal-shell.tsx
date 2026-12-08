@@ -8,7 +8,7 @@ import NotificationBell from '@/components/notification-bell';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Walkthrough } from '@/components/walkthrough';
 import { Logo } from '@/components/logo';
-import { centreNav, schoolNav } from '@/lib/centre';
+import { CentreContext, centreNav, schoolNav } from '@/lib/centre';
 
 const LAST_USER = 'portal-last-user';
 
@@ -132,7 +132,7 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
           <Logo className="lg:hidden h-5 w-auto" />
           {bell && <NotificationBell />}
         </header>
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"><CentreContext.Provider value={centre}>{children}</CentreContext.Provider></main>
       </div>
       {/* never over a running exam */}
       {guide && !pathname.endsWith('/take') && (

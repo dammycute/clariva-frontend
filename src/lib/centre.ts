@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import type { NavSection } from '@/components/sidebar';
 
 /**
@@ -38,3 +39,7 @@ export function schoolNav(nav: NavSection[]): NavSection[] {
     .map(s => ({ ...s, items: s.items.filter(i => !i.centreOnly) }))
     .filter(s => s.items.length > 0);
 }
+
+/** True inside a tutorial centre's portal. Set by PortalShell from /auth/me/. */
+export const CentreContext = createContext(false);
+export const useIsCentre = () => useContext(CentreContext);

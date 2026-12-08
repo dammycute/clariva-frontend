@@ -12,11 +12,15 @@ import { SummaryStrip, Stat, Panel } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
 import { PublishCheckDialog } from '@/components/cbt/publish-check';
 import { useAsk } from '@/components/ask';
+import { BankPicker } from '@/components/cbt/bank-picker';
+import { MathText } from '@/components/math-text';
+import { useIsCentre } from '@/lib/centre';
 
 interface Question {
   id: string; exam: string; body: string; question_type: string;
   options: string[] | null; correct_answer: string; accepted_answers: string[] | null;
   topic: string | null; difficulty: string; mark: number;
+  explanation?: string; section?: string;
 }
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -30,12 +34,13 @@ const diffTone: Record<string, string> = { easy: 'text-success', medium: 'text-w
 
 const EMPTY_Q = {
   body: '', question_type: 'mcq', options: ['', '', '', ''], correct_answer: '', accepted: '',
-  topic: '', difficulty: 'medium', mark: '1',
+  topic: '', difficulty: 'medium', mark: '1', explanation: '', section: '',
 };
 
 /** Build, upload and check the questions of one exam, then publish it. */
 export function ExamEditor({ base }: { base: string }) {
   const { confirm } = useAsk();
+  const centre = useIsCentre();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -165,6 +170,7 @@ export function ExamEditor({ base }: { base: string }) {
       options: Array.isArray(q.options) && q.options.length >= 2 ? q.options : ['', '', '', ''],
       correct_answer: q.correct_answer, accepted: (q.accepted_answers || []).join('\n'),
       topic: q.topic || '', difficulty: q.difficulty || 'medium', mark: String(q.mark),
+      explanation: q.explanation || '', section: q.section || '',
     });
     setShowForm(true);
   }
@@ -179,6 +185,7 @@ export function ExamEditor({ base }: { base: string }) {
         correct_answer: qForm.correct_answer,
         accepted_answers: qForm.question_type === 'short_answer' && accepted.length ? accepted : null,
         topic: qForm.topic || null, difficulty: qForm.difficulty, mark: parseInt(qForm.mark, 10) || 1,
+        explanation: qForm.explanation, section: qForm.section.trim(),
       };
       if (editQId) await api.questions.update(editQId, payload as never);
       else await api.questions.create(payload as never);
@@ -311,6 +318,7 @@ export function ExamEditor({ base }: { base: string }) {
               <Button variant="secondary" onClick={copyQuestions} disabled={!copyFrom || busy}>Copy questions</Button>
             </div>
           </Panel>
+          {centre && <BankPicker examId={id} jamb={exam?.format === 'jamb'} onAdded={load} />}
         </div>
       )}
 
@@ -351,20 +359,21 @@ export function ExamEditor({ base }: { base: string }) {
                           onClick={() => { const s = new Set(expanded); if (open) s.delete(q.id); else s.add(q.id); setExpanded(s); }}
                           aria-expanded={open}
                           className={`text-sm text-ink text-left cursor-pointer ${open ? '' : 'line-clamp-2'}`}
-                        >{q.body}</button>
+                        ><MathText text={q.body} /></button>
                       </div>
                       <p className="text-[13px] text-muted mt-1">
                         {typeLabel[q.question_type] || q.question_type} · <span className={diffTone[q.difficulty]}>{q.difficulty}</span> · {q.mark} mark{q.mark > 1 ? 's' : ''}
                         {q.topic && <> · {q.topic}</>}
+                        {q.section && <> · {q.section}</>}
                       </p>
-                      <p className="text-[13px] text-success mt-0.5">Answer: {q.correct_answer}</p>
+                      <p className="text-[13px] text-success mt-0.5">Answer: <MathText text={q.correct_answer} /></p>
                       {q.accepted_answers && q.accepted_answers.length > 0 && (
                         <p className="text-[13px] text-muted">Also accepted: {q.accepted_answers.join(', ')}</p>
                       )}
                       {q.question_type === 'mcq' && q.options && (
                         <ul className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-[13px]">
                           {q.options.map((o, oi) => (
-                            <li key={oi} className={o === q.correct_answer ? 'text-success font-medium' : 'text-muted'}>{String.fromCharCode(65 + oi)}. {o}</li>
+                            <li key={oi} className={o === q.correct_answer ? 'text-success font-medium' : 'text-muted'}>{String.fromCharCode(65 + oi)}. <MathText text={o} /></li>
                           ))}
                         </ul>
                       )}
@@ -428,6 +437,16 @@ export function ExamEditor({ base }: { base: string }) {
               <TextField id="q-mark" label="Marks" type="number" min={1} required value={qForm.mark} onChange={e => setQForm({ ...qForm, mark: e.target.value })} />
             </div>
             <TextField id="q-topic" label="Topic (optional)" value={qForm.topic} onChange={e => setQForm({ ...qForm, topic: e.target.value })} />
+            {exam?.format === 'jamb' && (
+              <TextField id="q-section" label="Subject in this mock (for example Use of English)" value={qForm.section}
+                onChange={e => setQForm({ ...qForm, section: e.target.value })} />
+            )}
+            <div>
+              <label htmlFor="q-explanation" className="block text-sm font-medium text-ink mb-1.5">Explanation (optional)</label>
+              <textarea id="q-explanation" value={qForm.explanation} onChange={e => setQForm({ ...qForm, explanation: e.target.value })} rows={2}
+                className="w-full px-3 py-2 rounded border border-line bg-surface text-sm text-ink outline-none focus:border-brand" />
+              <p className="text-[13px] text-muted mt-1">Why the answer is right. Students see it only after their scores are shown, and only if the exam allows it.</p>
+            </div>
 
             {qForm.question_type === 'mcq' && (
               <fieldset>
