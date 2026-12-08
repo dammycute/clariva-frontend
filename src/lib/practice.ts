@@ -62,6 +62,23 @@ export const practice = {
   report: (question: string, note: string) => request<{ ok: boolean }>('POST', '/practice/reports/', { question, note }),
 };
 
+/** A question a centre wrote itself. Only its tutors and admins can read this (it holds the answer). */
+export interface OwnQuestion {
+  id: string; exam: string; subject: string; year: number | null; number: number | null; topic: string;
+  text: string; passage: string; options: Record<string, string>; answer: string; explanation: string;
+  status: 'draft' | 'published'; created_at: string; updated_at: string;
+}
+
+export type OwnQuestionInput = Omit<OwnQuestion, 'id' | 'created_at' | 'updated_at' | 'number'>;
+
+export const ownQuestions = {
+  list: (params: Record<string, string> = {}) =>
+    request<{ count: number; results: OwnQuestion[] }>('GET', `/practice/own/?${new URLSearchParams({ page_size: '500', ...params })}`),
+  create: (body: OwnQuestionInput) => request<OwnQuestion>('POST', '/practice/own/', body),
+  update: (id: string, body: Partial<OwnQuestionInput>) => request<OwnQuestion>('PATCH', `/practice/own/${id}/`, body),
+  remove: (id: string) => request<void>('DELETE', `/practice/own/${id}/`),
+};
+
 export const MODE_LABELS: Record<Mode, string> = { year: 'By year', topic: 'By topic', mock: 'Timed mock' };
 
 export function attemptTitle(a: Attempt): string {
