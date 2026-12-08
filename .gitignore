@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local server output
 *.log
+
+# Past-question pictures are served from R2, not kept in git.
+/public/practice/

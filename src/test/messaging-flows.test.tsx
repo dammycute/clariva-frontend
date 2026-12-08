@@ -25,6 +25,8 @@ vi.mock('@/lib/api', () => ({
   auth,
   ApiError: class ApiError extends Error {},
   request: vi.fn(),
+  // The sign-in page asks which kind of account this address is; a plain address is not a centre.
+  schoolsByDomain: vi.fn().mockResolvedValue({ found: false, subdomain: null, base_domain: '', school: null }),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),

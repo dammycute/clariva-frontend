@@ -18,8 +18,9 @@ import { Button } from '@/components/ui/button';
 import { TextField, PasswordField } from '@/components/ui/text-field';
 import { cn } from '@/lib/utils';
 
-const SCHOOL_TYPES = ['Secondary (JSS & SSS)', 'Primary', 'Nursery', 'Mixed (Primary & Secondary)'] as const;
-const STEP_TITLES = ['School details', 'Administrator', 'Password'];
+// 'Tutorial centre' must match TUTORIAL_CENTRE in backend/apps/schools/centres.py.
+const SCHOOL_TYPES = ['Secondary (JSS & SSS)', 'Primary', 'Nursery', 'Mixed (Primary & Secondary)', 'Tutorial centre'] as const;
+const TUTORIAL_CENTRE = 'Tutorial centre';
 
 function calcStrength(pw: string): { label: string; color: string; pct: number } {
   if (!pw) return { label: '', color: '', pct: 0 };
@@ -127,6 +128,15 @@ export default function OnboardPage() {
     // The session and term the school is in today. Payment looks up the term dates from these.
     session: guessSessionAndTerm().session, term: guessSessionAndTerm().term as string,
   });
+  // A centre signs up from the centres' page (/onboard?centre=1): the type is set and the words say "centre".
+  const [fromCentres, setFromCentres] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('centre') !== '1') return;
+    setFromCentres(true);
+    setForm(prev => ({ ...prev, schoolType: TUTORIAL_CENTRE }));
+  }, []);
+  const centre = form.schoolType === TUTORIAL_CENTRE;
+  const stepTitles = [centre ? 'Centre details' : 'School details', 'Administrator', 'Password'];
   const [states, setStates] = useState<{ id: number; name: string }[]>([]);
   const [lgas, setLgas] = useState<{ id: number; name: string }[]>([]);
 
@@ -178,7 +188,7 @@ export default function OnboardPage() {
   // validation
   const validateStep1 = () => {
     const errs: Record<string, string> = {};
-    if (!form.schoolName.trim()) errs.schoolName = 'Enter the school name.';
+    if (!form.schoolName.trim()) errs.schoolName = centre ? 'Enter the centre name.' : 'Enter the school name.';
     if (!form.subdomain.trim()) errs.subdomain = 'Enter a portal address.';
     if (!form.schoolType) errs.schoolType = 'Choose a school type.';
     if (!form.state) errs.state = 'Choose a state.';
@@ -269,7 +279,7 @@ export default function OnboardPage() {
     }
   };
 
-  const portalUrl = `https://${form.subdomain || 'your-school'}.clarriva.com`;
+  const portalUrl = `https://${form.subdomain || (centre ? 'your-centre' : 'your-school')}.clarriva.com`;
 
   const quotedStudents = Number(form.students) || 0;
   const quotedBlocks = blocksForStudents(quotedStudents);
@@ -281,7 +291,7 @@ export default function OnboardPage() {
   if (success) {
     return (
       <AuthShell sideLink={{ href: '/', label: 'Back to sign in' }}>
-        <h1 className="text-2xl font-semibold text-ink tracking-tight text-balance">Your school portal is ready</h1>
+        <h1 className="text-2xl font-semibold text-ink tracking-tight text-balance">{centre ? 'Your centre portal is ready' : 'Your school portal is ready'}</h1>
         <p className="text-sm text-muted mt-1 mb-6">
           Pay for this term to open it. Your portal address is:
         </p>
@@ -303,7 +313,7 @@ export default function OnboardPage() {
   }
 
   const preview: [string, string][] = [
-    ['School', form.schoolName],
+    [centre ? 'Centre' : 'School', form.schoolName],
     ['Location', form.lga && form.state ? `${form.lga}, ${form.state}` : ''],
     ['Type', form.schoolType],
     ['Administrator', form.proprietorName],
@@ -311,7 +321,7 @@ export default function OnboardPage() {
 
   const aside = (
     <div>
-      <p className="text-sm text-white/60">Your school portal will be at</p>
+      <p className="text-sm text-white/60">{centre ? 'Your centre portal will be at' : 'Your school portal will be at'}</p>
       <p className="font-mono text-sm text-white mt-1 break-all">{portalUrl}</p>
       <dl className="mt-8 space-y-4">
         {preview.map(([label, value]) => (
@@ -326,23 +336,23 @@ export default function OnboardPage() {
 
   return (
     <AuthShell aside={aside} sideLink={{ href: '/', label: 'Already have an account? Sign in' }} width="max-w-[460px]">
-      <h1 className="text-2xl font-semibold text-ink tracking-tight">Set up your school</h1>
+      <h1 className="text-2xl font-semibold text-ink tracking-tight">{centre ? 'Set up your centre' : 'Set up your school'}</h1>
 
       {/* progress: three segments, current step named */}
-      <div className="mt-4 mb-6" role="group" aria-label={`Step ${step} of 3: ${STEP_TITLES[step - 1]}`}>
+      <div className="mt-4 mb-6" role="group" aria-label={`Step ${step} of 3: ${stepTitles[step - 1]}`}>
         <div className="flex gap-1.5" aria-hidden="true">
           {[1, 2, 3].map(n => (
             <div key={n} className={cn('h-1 flex-1 rounded-full transition-colors', n <= step ? 'bg-brand' : 'bg-line')} />
           ))}
         </div>
-        <p className="text-[13px] text-muted mt-2">Step {step} of 3: {STEP_TITLES[step - 1]}</p>
+        <p className="text-[13px] text-muted mt-2">Step {step} of 3: {stepTitles[step - 1]}</p>
       </div>
 
       {/* ---- Step 1 ---- */}
       {step === 1 && (
         <div className="space-y-4">
-          <TextField id="school-name" label="School name" value={form.schoolName}
-            onChange={e => update('schoolName', e.target.value)} placeholder="e.g. Queens College"
+          <TextField id="school-name" label={centre ? 'Centre name' : 'School name'} value={form.schoolName}
+            onChange={e => update('schoolName', e.target.value)} placeholder={centre ? 'e.g. Bright Minds Tutorials' : 'e.g. Queens College'}
             error={fieldErrors.schoolName} />
 
           <div>
@@ -357,7 +367,7 @@ export default function OnboardPage() {
                   className="flex-1 min-w-0 outline-none bg-transparent font-mono text-ink" autoFocus
                 />
               ) : (
-                <span className="flex-1 min-w-0 truncate font-mono text-ink">{form.subdomain || 'your-school'}</span>
+                <span className="flex-1 min-w-0 truncate font-mono text-ink">{form.subdomain || (centre ? 'your-centre' : 'your-school')}</span>
               )}
               <span className="text-muted text-[13px] shrink-0">.clarriva.com</span>
               <button type="button" onClick={() => { setSubdomainEdit(true); setSubdomainManual(form.subdomain); }}
@@ -368,8 +378,8 @@ export default function OnboardPage() {
             {fieldErrors.subdomain && <p className="text-[13px] text-danger mt-1.5">{fieldErrors.subdomain}</p>}
           </div>
 
-          <fieldset>
-            <legend className="block text-sm font-medium text-ink mb-1.5">School type</legend>
+          {!fromCentres && <fieldset>
+            <legend className="block text-sm font-medium text-ink mb-1.5">School or centre type</legend>
             <div className="grid grid-cols-2 gap-2">
               {SCHOOL_TYPES.map(t => (
                 <label key={t} className={cn(
@@ -383,7 +393,7 @@ export default function OnboardPage() {
               ))}
             </div>
             {fieldErrors.schoolType && <p className="text-[13px] text-danger mt-1.5">{fieldErrors.schoolType}</p>}
-          </fieldset>
+          </fieldset>}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -403,7 +413,7 @@ export default function OnboardPage() {
           </div>
           <p className="text-[13px] text-muted -mt-2">The session and term your school is in now. You can change them later in settings.</p>
 
-          <TextField id="school-students" label="How many students does your school have?" type="number"
+          <TextField id="school-students" label={centre ? 'How many students does your centre have?' : 'How many students does your school have?'} type="number"
             min={1} inputMode="numeric" value={form.students}
             onChange={e => setField('students', e.target.value)} placeholder="e.g. 240"
             hint={quoteHint} error={fieldErrors.students} />
@@ -432,7 +442,7 @@ export default function OnboardPage() {
         <div className="space-y-4">
           <TextField id="admin-name" label="Full name" value={form.proprietorName}
             onChange={e => setField('proprietorName', e.target.value)} placeholder="e.g. Dr. Adebayo Ola"
-            hint="This person will be the school administrator." error={fieldErrors.proprietorName} />
+            hint={centre ? 'This person will be the centre administrator.' : 'This person will be the school administrator.'} error={fieldErrors.proprietorName} />
           <TextField id="admin-phone" label="Phone number" type="tel" value={form.proprietorPhone}
             onChange={e => setField('proprietorPhone', e.target.value)} placeholder="08012345678"
             error={fieldErrors.proprietorPhone} />
@@ -457,7 +467,7 @@ export default function OnboardPage() {
       {step === 3 && (
         <div className="space-y-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-line py-4 text-sm">
-            <div><dt className="text-[13px] text-muted">School</dt><dd className="text-ink mt-0.5">{form.schoolName}</dd></div>
+            <div><dt className="text-[13px] text-muted">{centre ? 'Centre' : 'School'}</dt><dd className="text-ink mt-0.5">{form.schoolName}</dd></div>
             <div><dt className="text-[13px] text-muted">Type</dt><dd className="text-ink mt-0.5">{form.schoolType}</dd></div>
             <div><dt className="text-[13px] text-muted">Location</dt><dd className="text-ink mt-0.5">{form.lga}, {form.state}</dd></div>
             <div><dt className="text-[13px] text-muted">Administrator</dt><dd className="text-ink mt-0.5">{form.proprietorName}</dd></div>
@@ -494,7 +504,7 @@ export default function OnboardPage() {
           <div className="flex items-center justify-between pt-2">
             <Button variant="ghost" onClick={() => setStep(2)} className="px-0">Back</Button>
             <Button onClick={handleSubmit} disabled={loading} className="px-6">
-              {loading ? 'Creating your portal…' : 'Create school portal'}
+              {loading ? 'Creating your portal…' : centre ? 'Create centre portal' : 'Create school portal'}
             </Button>
           </div>
         </div>

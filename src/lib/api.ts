@@ -300,7 +300,7 @@ export const auth = {
   async me() {
     return request<{
       id: number; email: string; first_name: string; last_name: string; phone: string | null;
-      role: string; school_id: number | null; must_change_password?: boolean; walkthrough_done?: boolean | null;
+      role: string; school_id: number | null; must_change_password?: boolean; walkthrough_done?: boolean | null; is_centre?: boolean;
     }>('GET', '/auth/me/');
   },
   async finishWalkthrough() {
@@ -513,7 +513,22 @@ export type ExamResult = {
   total_marks?: number;
   passed?: boolean;
   percentage?: number;
+  /** The exam lets students go through their answers and the explanations. */
+  review?: boolean;
+  /** JAMB mock: each subject out of 100, and the total (out of 400 for four subjects). */
+  sections?: { section: string; right: number; total: number; score: number }[];
+  jamb_score?: number;
+  jamb_out_of?: number;
 };
+
+/** A student's own finished attempt with the right answers and explanations. */
+export interface ExamReview {
+  exam: string;
+  questions: {
+    id: string; body: string; options: string[] | null; image_url: string | null; section: string;
+    your_answer: string | null; correct: boolean; answer: string; explanation: string;
+  }[];
+}
 
 /** Which school owns an address, so a subdomain can carry its own sign-in page. */
 export const schoolsByDomain = (host: string) =>
@@ -522,6 +537,8 @@ export const schoolsByDomain = (host: string) =>
     school: {
       id: string; name: string; subdomain: string;
       logo_url: string | null; accent_color: string; portal_url: string;
+      /** A tutorial centre: the sign-in page uses centre words and has no parent tab. */
+      is_centre?: boolean;
     } | null;
   }>('GET', `/schools/by-domain/?host=${encodeURIComponent(host)}`);
 
@@ -632,9 +649,13 @@ export const api = {
       request<{ results_released: boolean; grades_posted: number }>('POST', `/exams/exams/${examId}/release/`),
     copyQuestions: (examId: string | number, sourceExamId: string | number) =>
       request<{ created: number }>('POST', `/exams/exams/${examId}/copy_questions/`, { source_exam: sourceExamId }),
+    /** Tutorial centres: copy past questions (with explanations) from the practice bank. */
+    addFromBank: (examId: string | number, body: { exam: string; subject: string; year?: number; topic?: string; count?: number; section?: string }) =>
+      request<{ added: number; skipped: number }>('POST', `/exams/exams/${examId}/add_from_bank/`, body),
   },
   questions: createApi('/exams/questions/'),
   examSessions: {
+    review: (sessionId: string) => request<ExamReview>('GET', `/exams/sessions/${sessionId}/review/`),
     ...createApi('/exams/sessions/'),
     reset: (sessionId: string | number) =>
       request<{ reset: boolean }>('POST', `/exams/sessions/${sessionId}/reset/`),
