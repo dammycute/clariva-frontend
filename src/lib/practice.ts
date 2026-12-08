@@ -35,6 +35,17 @@ export interface Progress {
   subjects: ScoreRow[]; topics: ScoreRow[]; weak_topics: ScoreRow[]; recent: Attempt[];
 }
 
+export interface BatchSummary { id: string; name: string; students: number; active_this_week: number }
+
+export interface BatchStudent {
+  id: string; name: string; admission_no: string | null; answered: number; right: number; percent: number;
+  finished: number; last_active: string | null;
+}
+
+export interface BatchProgress {
+  batch: { id: string; name: string }; students: BatchStudent[]; subjects: ScoreRow[]; weak_topics: ScoreRow[];
+}
+
 export const practice = {
   catalog: () => request<Paper[]>('GET', '/practice/catalog/'),
   recent: () => request<Attempt[]>('GET', '/practice/attempts/'),
@@ -46,6 +57,8 @@ export const practice = {
   finish: (id: string) => request<Attempt>('POST', `/practice/attempts/${id}/finish/`),
   progress: (student?: string) =>
     request<Progress>('GET', `/practice/progress/${student ? `?student=${encodeURIComponent(student)}` : ''}`),
+  batches: () => request<BatchSummary[]>('GET', '/practice/batches/'),
+  batch: (id: string) => request<BatchProgress>('GET', `/practice/batches/${id}/`),
   report: (question: string, note: string) => request<{ ok: boolean }>('POST', '/practice/reports/', { question, note }),
 };
 
