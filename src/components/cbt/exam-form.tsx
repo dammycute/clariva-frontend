@@ -6,7 +6,8 @@ import { api, type ExamChoice } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { TextField } from '@/components/ui/text-field';
-import type { Exam } from './exam-list';
+import type { Exam, ExamFormat } from './exam-list';
+import { useIsCentre } from '@/lib/centre';
 
 export interface GradingComponent { key: string; label: string; max: number; enabled?: boolean }
 interface Subject { id: string; name: string; year_group: string | null }
@@ -42,12 +43,14 @@ export interface FormState {
   start_time: string; end_time: string; instructions: string; component: string | null;
   term: string; academic_year: string; release_mode: 'immediate' | 'on_release';
   shuffle_questions: boolean; shuffle_options: boolean; time_limit_enforced: boolean;
+  format: ExamFormat; calculator: boolean; show_explanations: boolean;
 }
 
 const blank = (): FormState => ({
   title: '', subject: '', subjectName: '', classes: [], duration_mins: '30', pass_mark: '40', start_time: '', end_time: '',
   instructions: '', component: null, term: '', academic_year: '', release_mode: 'on_release',
   shuffle_questions: false, shuffle_options: false, time_limit_enforced: true,
+  format: 'standard', calculator: false, show_explanations: false,
 });
 
 const fromExam = (e: Exam): FormState => ({
@@ -57,7 +60,14 @@ const fromExam = (e: Exam): FormState => ({
   component: e.component ?? '', term: e.term || '', academic_year: e.academic_year || '',
   release_mode: e.release_mode, shuffle_questions: e.shuffle_questions, shuffle_options: e.shuffle_options,
   time_limit_enforced: e.time_limit_enforced,
+  format: e.format ?? 'standard', calculator: Boolean(e.calculator), show_explanations: Boolean(e.show_explanations),
 });
+
+const FORMATS: [ExamFormat, string, string][] = [
+  ['standard', 'Normal test', 'Any questions, one subject.'],
+  ['jamb', 'JAMB mock', 'Up to four subjects with one timer. Each subject is scored out of 100, so four give a score out of 400.'],
+  ['waec', 'WAEC / NECO objective paper', 'One subject, multiple-choice questions.'],
+];
 
 const sameYear = (a: string | null, b: string | null) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 
@@ -77,6 +87,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
   const [saving, setSaving] = useState(false);
   const [titleTouched, setTitleTouched] = useState(Boolean(exam));
   const set = (patch: Partial<FormState>) => setForm(f => ({ ...f, ...patch }));
+  const centre = useIsCentre();
 
   // Every subject record, whoever is asking: a teacher's choices come from the server, an admin's from the school.
   const records: Rec[] = choices
@@ -142,6 +153,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
         academic_year: form.component ? (form.academic_year || null) : null,
         release_mode: form.release_mode, shuffle_questions: form.shuffle_questions,
         shuffle_options: form.shuffle_options, time_limit_enforced: form.time_limit_enforced,
+        format: form.format, calculator: form.calculator, show_explanations: form.show_explanations,
       };
       if (exam) {
         await api.exams.update(exam.id, { ...base, title: form.title.trim(), subject: form.subject, classes: form.classes } as never);
@@ -308,6 +320,23 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
                 onChange={e => set({ end_time: e.target.value })} />
             </div>
             <p className="text-[13px] text-muted -mt-2">Leave both empty to open it by hand when you publish it.</p>
+            {centre && (
+              <fieldset>
+                <legend className="text-sm font-medium text-ink mb-1.5">Exam style</legend>
+                {FORMATS.map(([value, label, hint]) => (
+                  <label key={value} className="flex items-start gap-2 text-sm py-1 cursor-pointer">
+                    <input type="radio" name="format" className="accent-brand mt-1" checked={form.format === value}
+                      onChange={() => set({
+                        format: value,
+                        // The real exams: JAMB is 2 hours for all four subjects; a WAEC objective paper about 90 minutes.
+                        ...(value === 'jamb' && form.duration_mins === '30' ? { duration_mins: '120' } : {}),
+                        ...(value === 'waec' && form.duration_mins === '30' ? { duration_mins: '90' } : {}),
+                      })} />
+                    <span>{label}<span className="block text-[13px] text-muted">{hint}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <fieldset>
               <legend className="text-sm font-medium text-ink mb-1.5">When do students see their score?</legend>
               {([['on_release', 'Hold the scores until I release them (recommended)'], ['immediate', 'Show the score right after they finish']] as const).map(([value, label]) => (
@@ -336,7 +365,9 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
                     onChange={e => set({ academic_year: e.target.value })} />
                 </div>
                 <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                  {([['shuffle_questions', 'Shuffle the questions'], ['shuffle_options', 'Shuffle the answer options']] as const).map(([key, label]) => (
+                  {([['shuffle_questions', 'Shuffle the questions'], ['shuffle_options', 'Shuffle the answer options'],
+                    ['calculator', 'Show a calculator on screen'],
+                    ['show_explanations', 'Let students see the answers and explanations once scores are shown']] as const).map(([key, label]) => (
                     <label key={key} className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" className="accent-brand" checked={form[key]} onChange={e => set({ [key]: e.target.checked })} />
                       {label}

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Bell, CheckCircle2, FileText, Banknote, Megaphone, BarChart3, Settings, Pin } from 'lucide-react';
 import { auth, portal, type Inbox, type InboxItem } from '@/lib/api';
 import { inboxHref, newsPath } from '@/lib/inbox';
+import { pushState, turnOffPush, turnOnPush } from '@/lib/push';
 
 const TYPE_ICONS: Record<string, React.ReactNode> = {
   attendance: <CheckCircle2 size={14} className="text-brand" />,
@@ -29,6 +30,18 @@ export default function NotificationBell() {
   const ref = useRef<HTMLDivElement>(null);
   const changes = useRef(0);          // counts what the person did here, so a refresh that started before it cannot undo it
   const role = auth.getRole();
+  const [alerts, setAlerts] = useState<'on' | 'off' | 'blocked' | 'unavailable'>('unavailable');
+  const [alertsBusy, setAlertsBusy] = useState(false);
+  useEffect(() => { void pushState().then(setAlerts); }, []);
+
+  async function toggleAlerts() {
+    setAlertsBusy(true);
+    try {
+      if (alerts === 'on') { await turnOffPush(); setAlerts('off'); }
+      else setAlerts(await turnOnPush());
+    } catch { setAlerts(await pushState()); }
+    setAlertsBusy(false);
+  }
 
   const load = useCallback(() => {
     const started = changes.current;
@@ -134,6 +147,18 @@ export default function NotificationBell() {
               ))
             )}
           </div>
+          {(alerts === 'on' || alerts === 'off' || alerts === 'blocked') && (
+            <div className="px-4 py-2 border-t border-line flex items-center justify-between gap-2">
+              <p className="text-xs text-muted">
+                {alerts === 'blocked' ? 'Alerts are blocked in your browser settings.' : alerts === 'on' ? 'Alerts are on for this device.' : 'Get alerts on this device.'}
+              </p>
+              {alerts !== 'blocked' && (
+                <button type="button" onClick={toggleAlerts} disabled={alertsBusy} className="text-xs text-brand hover:underline cursor-pointer disabled:opacity-50 shrink-0">
+                  {alerts === 'on' ? 'Turn off' : 'Turn on'}
+                </button>
+              )}
+            </div>
+          )}
           <div className="px-4 py-2 border-t border-line text-center">
             <Link href={newsPath(role)} onClick={() => setOpen(false)} className="text-xs text-brand hover:underline">See all announcements</Link>
           </div>

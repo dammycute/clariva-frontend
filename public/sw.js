@@ -1,12 +1,19 @@
-// Lets the exam page open again when the connection is down.
-// It only touches two things: the app's static files, and the student exam page.
-// Everything else (all API calls, every other page) goes straight to the network.
+// Makes Clarriva installable and keeps it usable when the connection is down.
+// It touches three things: the app's static files, the student exam page, and one plain
+// "you are offline" page. Everything else (all API calls, every signed-in page) goes straight
+// to the network, so private data is never stored by the worker.
 const STATIC = 'cbt-static-v1';
 const PAGES = 'cbt-pages-v1';
+const SHELL = 'clarriva-shell-v1';
+const OFFLINE_URL = '/offline';
 const EXAM_PAGE = /^\/student\/exams\/[^/]+\/take\/?$/;
 const WAIT_FOR_NETWORK_MS = 5000;
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(SHELL).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' }))).catch(() => {}).then(() => self.skipWaiting()),
+  );
+});
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (event) => {
@@ -51,5 +58,40 @@ self.addEventListener('fetch', (event) => {
         }
       })(),
     );
+    return;
   }
+
+  // Any other page: the network as usual. If it cannot be reached, show the offline page.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
+    );
+  }
+});
+
+// Phone and computer alerts. The server sends a short title, line and page; nothing private.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { /* show the plain alert below */ }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Clarriva', {
+      body: data.body || '',
+      icon: '/pwa-icon/192',
+      badge: '/pwa-icon/192',
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Tapping an alert opens the page it is about, reusing a Clarriva window that is already open.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w);
+      if (open) return open.navigate(target).then((w) => w && w.focus());
+      return self.clients.openWindow(target);
+    }),
+  );
 });

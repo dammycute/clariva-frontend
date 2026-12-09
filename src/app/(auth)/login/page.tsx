@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { auth } from '@/lib/api';
+import { auth, schoolsByDomain } from '@/lib/api';
 import { AuthShell, FormError } from '@/components/auth-shell';
 import { Button } from '@/components/ui/button';
 import { TextField, PasswordField } from '@/components/ui/text-field';
@@ -101,6 +101,13 @@ export default function LoginPage() {
   // already aimed at that school and nobody has to type a school code.
   const [school, setSchool] = useState('');
   const [schoolKnown, setSchoolKnown] = useState(false);
+  // A centre's address gets centre words and no parent tab (centres have no parent logins).
+  const [centre, setCentre] = useState(false);
+  useEffect(() => {
+    schoolsByDomain(window.location.host).then(r => setCentre(!!r.school?.is_centre)).catch(() => {});
+  }, []);
+  const tabs = centre ? TABS.filter(t => t.role !== 'parent') : TABS;
+  const who = centre ? 'centre' : 'school';
   useEffect(() => {
     const match = document.cookie.match(/(?:^|;\s*)school_subdomain=([^;]*)/);
     if (match) { setSchool(decodeURIComponent(match[1])); setSchoolKnown(true); }
@@ -266,7 +273,7 @@ export default function LoginPage() {
       <Button onClick={handleStudentLogin} disabled={loading || !studentId || !studentPassword} className="w-full">
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="text-[13px] text-muted">No login details? Ask your school administrator. Your school code is on your sign-in slip.</p>
+      <p className="text-[13px] text-muted">No login details? Ask your {who} administrator. Your {who} code is on your sign-in slip.</p>
     </div>
   );
 
@@ -287,12 +294,20 @@ export default function LoginPage() {
   );
 
   return (
-    <AuthShell sideLink={{ href: '/onboard', label: 'Set up your school' }}>
+    <AuthShell
+      variant={centre ? 'centre' : 'school'}
+      sideLink={centre ? { href: '/register/centre', label: 'Set up your centre' } : { href: '/register/school', label: 'Set up your school' }}
+      aside={centre ? (
+        <p className="text-lg leading-relaxed text-white/85 max-w-[300px] text-pretty">
+          Past questions, mock exams and live classes for your centre.
+        </p>
+      ) : undefined}
+    >
       <h1 className="text-2xl font-semibold text-ink tracking-tight">Sign in</h1>
       <p className="text-sm text-muted mt-1 mb-6">Choose how you sign in.</p>
 
       <div role="tablist" aria-label="Sign-in type" className="flex gap-5 border-b border-line mb-6">
-        {TABS.map(({ role, label }) => {
+        {tabs.map(({ role, label }) => {
           const active = selectedRole === role;
           return (
             <button
@@ -321,8 +336,8 @@ export default function LoginPage() {
       </div>
 
       <p className="text-[13px] text-muted mt-8">
-        Need help? Ask your school administrator.{' '}
-        <Link href="/onboard" className="lg:hidden underline underline-offset-2 hover:text-ink">Set up your school</Link>
+        Need help? Ask your {who} administrator.{' '}
+        <Link href={centre ? '/register/centre' : '/register/school'} className="lg:hidden underline underline-offset-2 hover:text-ink">Set up your {who}</Link>
       </p>
     </AuthShell>
   );

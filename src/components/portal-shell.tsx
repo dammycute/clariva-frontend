@@ -8,6 +8,7 @@ import NotificationBell from '@/components/notification-bell';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Walkthrough } from '@/components/walkthrough';
 import { Logo } from '@/components/logo';
+import { CentreContext, centreNav, schoolNav } from '@/lib/centre';
 
 const LAST_USER = 'portal-last-user';
 
@@ -40,6 +41,7 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
   const [userName, setUserName] = useState('');
   const [roleLabel, setRoleLabel] = useState('');
   const [schoolName, setSchoolName] = useState('');
+  const [centre, setCentre] = useState(false);
 
   useEffect(() => {
     if (!auth.getToken()) { router.push('/login'); return; }
@@ -48,7 +50,8 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
       if (allowRoles && !allowRoles.includes(user.role)) { router.push(deniedHref); return; }
       const full = `${user.first_name || ''} ${user.last_name || ''}`.trim();
       setUserName(full || user.email);
-      setRoleLabel(ROLE_LABELS[user.role] || user.role.replace(/_/g, ' '));
+      setCentre(user.is_centre === true);
+      setRoleLabel(user.is_centre && user.role === 'teacher' ? 'Tutor' : ROLE_LABELS[user.role] || user.role.replace(/_/g, ' '));
       setReady(true);
       if (online && !user.must_change_password && user.walkthrough_done !== undefined && !user.walkthrough_done) {
         setGuide({ role: user.role, userId: String(user.id) });
@@ -123,13 +126,13 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
 
   return (
     <div className="h-dvh flex overflow-hidden bg-page">
-      <Sidebar sections={nav} header={header} footer={footer} />
+      <Sidebar sections={centre ? centreNav(nav) : schoolNav(nav)} header={header} footer={footer} />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-12 bg-surface border-b border-line flex items-center justify-between lg:justify-end px-4 sm:px-6 shrink-0">
           <Logo className="lg:hidden h-5 w-auto" />
           {bell && <NotificationBell />}
         </header>
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-20 lg:pb-8"><CentreContext.Provider value={centre}>{children}</CentreContext.Provider></main>
       </div>
       {/* never over a running exam */}
       {guide && !pathname.endsWith('/take') && (

@@ -6,6 +6,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { SITE_URL } from "@/lib/seo";
 import { AskProvider } from "@/components/ask";
 import { ActivityOverlay } from "@/components/activity-overlay";
+import { Pwa } from "@/components/pwa";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
   description:
     "Nigeria's school management platform. Manage students, results, fees, CBT exams, attendance, and timetables in one place. Built for Nigerian schools. Exams keep working when the internet drops.",
   applicationName: "Clarriva",
+  appleWebApp: { capable: true, title: "Clarriva", statusBarStyle: "default" },
   keywords: ["school management software Nigeria", "CBT exams", "school fees", "report cards", "student results", "attendance", "Nigerian secondary schools"],
   openGraph: { type: "website", siteName: "Clarriva", locale: "en_NG" },
   twitter: { card: "summary_large_image" },
@@ -60,6 +62,7 @@ export default function RootLayout({
       <body className={`${geist.variable} ${fraunces.variable} antialiased`} suppressHydrationWarning>
         <AskProvider>{children}</AskProvider>
         <ActivityOverlay />
+        <Pwa />
         <Toaster position="top-right" toastOptions={{ duration: 5000, style: { fontSize: '14px', maxWidth: '420px' } }} />
       </body>
     </html>

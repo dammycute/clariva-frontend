@@ -20,6 +20,8 @@ const RESERVED_SUBDOMAINS = new Set([
   'mail', 'smtp', 'cdn', 'static', 'assets', 'docs', 'help', 'support',
   'status', 'billing', 'pay', 'payments', 'school', 'schools', 'clariva', 'clarriva',
   'test', 'api-test', 'staging', 'dev',
+  // Product pages and the names a tutorial centre could be confused with.
+  'centres', 'centre', 'prep', 'register',
 ]);
 
 /** The school named by the address the browser used, or '' for the main site. */
@@ -78,8 +80,8 @@ export async function middleware(request: NextRequest) {
 
   // `/guardian` is the guardian login page and `/admin/login` the console sign-in page;
   // `/guardian/dashboard` and the rest of `/admin` stay protected.
-  if (pathname === '/' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/twitter-image') || pathname.startsWith('/apple-icon') || pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/manifest.webmanifest' || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms' || pathname === '/forgot-password' || pathname === '/set-password' || pathname === '/unsubscribe') {
-    // On a school's own address the root is that school's sign-in page.
+  if (pathname === '/' || pathname === '/centres' || pathname === '/schools' || pathname.startsWith('/register') || pathname === '/offline' || pathname.startsWith('/pwa-icon') || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/twitter-image') || pathname.startsWith('/apple-icon') || pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/manifest.webmanifest' || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms' || pathname === '/forgot-password' || pathname === '/set-password' || pathname === '/unsubscribe') {
+    // On a school's or centre's own address the root is its sign-in page; on the main site it is the home page.
     return pass(pathname === '/' && school ? '/login' : undefined);
   }
 

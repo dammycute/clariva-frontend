@@ -11,17 +11,22 @@ import {
 } from '@/lib/exam-store';
 import { prepareOfflineShell } from '@/lib/offline-shell';
 import { Button } from '@/components/ui/button';
+import { MathText } from '@/components/math-text';
+import { Calculator } from '@/components/cbt/calculator';
 
 interface Exam {
   id: string; title: string; subject_name?: string | null;
   duration_mins: number; question_count: number; total_marks: number;
   instructions: string | null; pass_mark: number; status: string;
   time_limit_enforced?: boolean;
+  calculator?: boolean; format?: string;
 }
 
 interface Question {
   id: string; body: string; question_type: string;
   options: string[] | null; mark: number; image_url?: string | null;
+  /** JAMB mock: the subject this question is in. */
+  section?: string;
 }
 
 type Screen = 'start' | 'exam' | 'result';
@@ -76,6 +81,7 @@ export function ExamRoom({ backHref }: { backHref: string }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmUnanswered, setConfirmUnanswered] = useState<number[]>([]);
   const [result, setResult] = useState<ExamResult | null>(null);
+  const [showCalculator, setShowCalculator] = useState(false);
 
   // exam details for the start screen. With no connection, fall back to the copy saved on this device.
   useEffect(() => {
@@ -325,6 +331,9 @@ export function ExamRoom({ backHref }: { backHref: string }) {
 
   const answeredCount = Object.values(answers).filter(v => v !== '').length;
   const currentQuestion = questions[currentIndex];
+  // JAMB mock: the subjects, in the order they first appear. One tab each.
+  const sections = questions.some(q => q.section)
+    ? questions.map(q => q.section || '').filter((s, i, all) => all.indexOf(s) === i) : [];
   const isFlagged = currentQuestion ? flagged.has(currentQuestion.id) : false;
   const totalQuestions = questions.length;
 
@@ -391,9 +400,28 @@ export function ExamRoom({ backHref }: { backHref: string }) {
                 {passed ? 'Well done.' : `You needed ${exam?.pass_mark ?? 40}% to pass.`}
               </p>
               <dl className="flex gap-10 my-6">
-                <div><dt className="text-[13px] text-muted">Score</dt><dd className="text-3xl font-semibold text-ink tabular-nums">{result.score}/{result.total_marks}</dd></div>
+                {result.jamb_score != null ? (
+                  <div><dt className="text-[13px] text-muted">JAMB score</dt><dd className="text-3xl font-semibold text-ink tabular-nums">{result.jamb_score}/{result.jamb_out_of}</dd></div>
+                ) : (
+                  <div><dt className="text-[13px] text-muted">Score</dt><dd className="text-3xl font-semibold text-ink tabular-nums">{result.score}/{result.total_marks}</dd></div>
+                )}
                 <div><dt className="text-[13px] text-muted">Percentage</dt><dd className={`text-3xl font-semibold tabular-nums ${passed ? 'text-success' : 'text-danger'}`}>{result.percentage}%</dd></div>
               </dl>
+              {result.sections && result.sections.length > 0 && (
+                <ul className="mb-6 border-t border-line">
+                  {result.sections.map(s => (
+                    <li key={s.section} className="py-2 border-b border-line flex justify-between text-sm">
+                      <span className="text-ink">{s.section}</span>
+                      <span className="text-muted tabular-nums">{s.score}/100 <span className="text-[12px]">({s.right} of {s.total} marks)</span></span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {result.review && sessionIdRef.current && (
+                <Button variant="secondary" onClick={() => router.push(`/student/exams/review/${sessionIdRef.current}`)}>
+                  See the answers and explanations
+                </Button>
+              )}
             </>
           )}
           {result.late_submission && <p className="text-[13px] text-warning mb-4">This was submitted after the time limit.</p>}
@@ -418,6 +446,10 @@ export function ExamRoom({ backHref }: { backHref: string }) {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted tabular-nums">{answeredCount}/{totalQuestions}</span>
+          {exam?.calculator && (
+            <button onClick={() => setShowCalculator(v => !v)} aria-pressed={showCalculator}
+              className="text-xs px-2.5 py-1.5 rounded border border-line hover:bg-surface-2 cursor-pointer">Calculator</button>
+          )}
           <button onClick={() => setShowNavigator(!showNavigator)} aria-expanded={showNavigator}
             className="text-xs px-2.5 py-1.5 rounded border border-line hover:bg-surface-2 cursor-pointer">Question map</button>
           <div className={`text-base font-semibold font-mono min-w-[60px] text-center ${timerWarning ? 'text-danger animate-pulse' : 'text-ink'}`}>
@@ -426,6 +458,25 @@ export function ExamRoom({ backHref }: { backHref: string }) {
           <Button onClick={handleSubmitClick} disabled={submitting} className="h-8 px-3 text-xs">Submit</Button>
         </div>
       </div>
+
+      {showCalculator && <Calculator onClose={() => setShowCalculator(false)} />}
+
+      {sections.length > 1 && (
+        <div role="tablist" aria-label="Subjects" className="flex gap-1.5 flex-wrap mb-4">
+          {sections.map(name => {
+            const first = questions.findIndex(q => (q.section || '') === name);
+            const inSection = questions.filter(q => (q.section || '') === name);
+            const done = inSection.filter(q => answers[q.id]).length;
+            const active = (currentQuestion?.section || '') === name;
+            return (
+              <button key={name} role="tab" aria-selected={active} onClick={() => setCurrentIndex(first)}
+                className={`text-xs px-3 py-1.5 rounded border cursor-pointer ${active ? 'border-brand bg-brand-soft text-ink font-medium' : 'border-line bg-surface text-muted hover:bg-surface-2'}`}>
+                {name || 'Other'} <span className="tabular-nums">({done}/{inSection.length})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {showNavigator && (
         <div className="bg-surface border border-line rounded p-4 mb-4 sticky top-[68px] z-10">
@@ -469,7 +520,11 @@ export function ExamRoom({ backHref }: { backHref: string }) {
             </button>
           </div>
 
-          <p className="text-base font-medium text-ink mb-4 leading-relaxed whitespace-pre-wrap">{currentQuestion.body}</p>
+          <div className="text-base font-medium text-ink mb-4 leading-relaxed whitespace-pre-wrap"><MathText text={currentQuestion.body} /></div>
+          {currentQuestion.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={currentQuestion.image_url} alt="Picture for this question" className="max-w-full h-auto rounded border border-line mb-4" />
+          )}
 
           {currentQuestion.question_type === 'mcq' && currentQuestion.options && (
             <div role="radiogroup" aria-label="Choose one answer" className="space-y-2">
@@ -481,7 +536,7 @@ export function ExamRoom({ backHref }: { backHref: string }) {
                       selected ? 'border-brand bg-brand-soft text-ink font-medium' : 'border-line bg-surface text-ink hover:bg-surface-2'
                     }`}>
                     <span className="font-semibold mr-2">{String.fromCharCode(65 + oi)}.</span>
-                    {opt}
+                    <MathText text={opt} />
                   </button>
                 );
               })}

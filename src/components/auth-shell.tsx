@@ -10,6 +10,7 @@ export function AuthShell({
   sideLink,
   aside,
   width = 'max-w-[400px]',
+  variant = 'school',
 }: {
   children: React.ReactNode;
   /** Optional quiet link at the foot of the navy column. */
@@ -17,14 +18,17 @@ export function AuthShell({
   /** Replaces the default one-line description in the navy column. */
   aside?: React.ReactNode;
   width?: string;
+  /** Schools get the navy column; tutorial centres get a green one, so the two doors look different. */
+  variant?: 'school' | 'centre';
 }) {
+  const centre = variant === 'centre';
   return (
     <div className="min-h-dvh flex bg-page">
-      <aside className="hidden lg:flex lg:w-[400px] shrink-0 flex-col justify-between p-10 bg-[#14145A] text-white">
+      <aside className={`hidden lg:flex lg:w-[400px] shrink-0 flex-col justify-between p-10 ${centre ? 'bg-[#0B3B36]' : 'bg-[#14145A]'} text-white`}>
         <Link href="/" aria-label="Clarriva home" className="w-fit"><Logo tone="light" className="h-9 w-auto" /></Link>
         {aside ?? (
           <p className="text-lg leading-relaxed text-white/85 max-w-[300px] text-pretty">
-            School management for fees, attendance, grades and CBT exams.
+            {centre ? 'Past questions, mock exams and live classes for JAMB and WAEC.' : 'School management for fees, attendance, grades and CBT exams.'}
           </p>
         )}
         {sideLink ? (

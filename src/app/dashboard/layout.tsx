@@ -11,7 +11,7 @@ import { BillingBanner } from '@/components/billing-banner';
 import type { NavSection } from '@/components/sidebar';
 import {
   LayoutDashboard, Users, School, CheckCircle2, UserCog, FileText, Calendar,
-  MonitorCheck, Banknote, ClipboardList, Settings, HardDrive, CreditCard, Megaphone,
+  MonitorCheck, BookOpenCheck, FileQuestion, Video, Banknote, ClipboardList, Settings, HardDrive, CreditCard, Megaphone,
 } from 'lucide-react';
 
 const icon = { size: 16, strokeWidth: 1.75 } as const;
@@ -27,6 +27,9 @@ const NAV: NavSection[] = [
     { label: 'Grades', href: '/dashboard/grades', icon: <FileText {...icon} /> },
     { label: 'Timetable', href: '/dashboard/timetable', icon: <Calendar {...icon} /> },
     { label: 'CBT', href: '/dashboard/cbt', icon: <MonitorCheck {...icon} /> },
+    { label: 'Live classes', href: '/dashboard/live', icon: <Video {...icon} />, centreOnly: true },
+    { label: 'Practice progress', href: '/dashboard/practice', icon: <BookOpenCheck {...icon} />, centreOnly: true },
+    { label: 'Our questions', href: '/dashboard/questions', icon: <FileQuestion {...icon} />, centreOnly: true },
   ]},
   { section: 'Finance', items: [
     { label: 'Fees', href: '/dashboard/fees', icon: <Banknote {...icon} /> },
