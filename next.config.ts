@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The platform console moved from /super_admin to /admin; keep old links and bookmarks working.
+      // The schools and centres pages are one homepage now.
+      { source: '/schools', destination: '/', permanent: true },
+      { source: '/centres', destination: '/?for=centres', permanent: true },
       { source: '/super_admin', destination: '/admin', permanent: false },
       { source: '/super_admin/:path*', destination: '/admin/:path*', permanent: false },
     ];

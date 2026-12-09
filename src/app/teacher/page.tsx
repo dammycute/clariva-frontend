@@ -20,7 +20,6 @@ const CENTRE_WORK = [
   { label: 'Practice progress', text: 'See how each batch is doing on past questions.', href: '/teacher/practice' },
   { label: 'Our questions', text: 'Add your own practice questions.', href: '/teacher/questions' },
   { label: 'My students', text: 'The batches you teach and their students.', href: '/teacher/classes' },
-  { label: 'CBT', text: 'Set a test and see the results.', href: '/teacher/cbt' },
 ];
 
 export default function TeacherDashboard() {

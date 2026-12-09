@@ -19,7 +19,6 @@ const AREAS = [
 const CENTRE_AREAS = [
   { label: 'Past questions', text: 'Practise JAMB and WAEC questions and see how you are doing.', href: '/student/practice' },
   { label: 'Live classes', text: 'Join your class when it is on.', href: '/student/live' },
-  { label: 'Online exams', text: 'Exams you can take or have taken.', href: '/student/exams' },
   { label: 'Announcements', text: 'News from your centre.', href: '/student/news' },
 ];
 

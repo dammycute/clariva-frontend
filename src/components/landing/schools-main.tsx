@@ -1,5 +1,3 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
 import {
   ArrowRight, BookOpen, Banknote, CalendarCheck, CalendarClock, Check, ClipboardList, FileSpreadsheet,
   GraduationCap, History, KeyRound, Layers, Lock, Megaphone, MessageCircle, MonitorCheck, UserCheck, Users,
@@ -10,18 +8,6 @@ import { PricingCalculator } from '@/components/landing/pricing-calculator';
 import { CbtIllustration, FeesIllustration, ResultsIllustration } from '@/components/landing/illustrations';
 import { HeroIllustration } from '@/components/landing/hero-illustration';
 import { BLOCK_SIZE, PRICE_PER_BLOCK, WHATSAPP_DISPLAY, WHATSAPP_LINK, naira, rangeFor } from '@/lib/pricing';
-import { Logo } from '@/components/logo';
-
-export const metadata: Metadata = {
-  title: { absolute: 'Clarriva: school management for Nigerian secondary schools' },
-  alternates: { canonical: '/schools' },
-  description:
-    'Student records, attendance, results, fees and computer-based tests in one platform. Exams keep working when the internet drops.',
-  openGraph: {
-    title: 'Clarriva: run your school with clarity',
-    description: 'Records, results, fees and CBT exams for Nigerian secondary schools.',
-  },
-};
 
 const BEFORE = [
   [FileSpreadsheet, 'Scores in spreadsheets'],
@@ -98,34 +84,9 @@ function Spotlight({ kicker, title, body, points, art, flip, tint }: {
   );
 }
 
-export default function LandingPage() {
+export function SchoolsMain() {
   return (
-    <div className="landing min-h-dvh text-ink">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-surface focus:px-3 focus:py-2 focus:rounded">
-        Skip to content
-      </a>
-
-      <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 h-[72px] flex items-center justify-between gap-3 sm:gap-6">
-          <Link href="/" aria-label="Clarriva home" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
-          <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
-            <a href="#features" className="text-[15px] text-muted hover:text-ink py-3">Features</a>
-            <a href="#start" className="text-[15px] text-muted hover:text-ink py-3">How it works</a>
-            <a href="#pricing" className="text-[15px] text-muted hover:text-ink py-3">Pricing</a>
-            <a href="#faq" className="text-[15px] text-muted hover:text-ink py-3">Questions</a>
-            <Link href="/centres" className="text-[15px] text-muted hover:text-ink py-3">For tutorial centres</Link>
-          </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link href="/login" className={`${SECONDARY} !h-10 !px-3.5 sm:!px-4 !text-[13px] sm:!text-sm whitespace-nowrap`}>Sign in</Link>
-            <a href="#demo" className={`${PRIMARY} !h-10 !px-3.5 sm:!px-4 !text-[13px] sm:!text-sm whitespace-nowrap`}>
-              <span className="sm:hidden">Demo</span>
-              <span className="hidden sm:inline">Request a demo</span>
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main id="main">
+    <>
         {/* Hero */}
         <section className="relative overflow-hidden">
           <div className="hero-glow" aria-hidden="true" />
@@ -345,26 +306,7 @@ export default function LandingPage() {
             <Reveal delay={120}><DemoForm /></Reveal>
           </div>
         </section>
-      </main>
-
-      <footer className="border-t border-line">
-        <div className="max-w-6xl mx-auto px-5 py-8 grid gap-4 sm:grid-cols-3 sm:items-center text-[13px] text-muted">
-          <Logo className="h-6 w-auto" />
-          <span className="sm:text-center">
-            Powered by{' '}
-            <a href="https://www.studio8six.com" target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline underline-offset-2 hover:opacity-80">Studio8six</a>
-          </span>
-          <nav aria-label="Footer" className="flex gap-5 sm:justify-end">
-            <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="hover:text-ink py-3">WhatsApp</a>
-            <Link href="/terms" className="hover:text-ink py-3">Terms</Link>
-            <Link href="/centres" className="hover:text-ink py-3">For tutorial centres</Link>
-            <Link href="/login" className="hover:text-ink py-3">Sign in</Link>
-          </nav>
-        </div>
-        <p className="max-w-6xl mx-auto px-5 pb-6 text-xs text-muted">
-          © Clarriva
-        </p>
-      </footer>
-    </div>
+      
+    </>
   );
 }

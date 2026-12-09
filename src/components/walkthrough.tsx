@@ -80,7 +80,6 @@ const CENTRE_GUIDES: Record<string, Step[]> = {
   student: [
     nav('/student/practice', 'Past questions', 'Practise past questions', 'Choose JAMB or WAEC, a subject, and a year or topic. You see the answer after each question.'),
     nav('/student/live', 'Live classes', 'Join a live class', 'Your classes show here. Join when it starts.'),
-    nav('/student/exams', 'CBT', 'Find your tests', 'Before test day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
   ],
 };
 CENTRE_GUIDES.admin_officer = CENTRE_GUIDES.school_admin;

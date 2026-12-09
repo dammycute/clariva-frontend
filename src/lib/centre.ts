@@ -6,8 +6,9 @@ import type { NavSection } from '@/components/sidebar';
  * The server says which kind of account it is (`is_centre` on /auth/me/).
  */
 
-// Term-based screens a centre does not use: report cards, grades and timetables by period.
-const HIDDEN = ['/grades', '/reports', '/timetable'];
+// Screens a centre does not use: report cards, grades and timetables by period, daily attendance, school fees
+// and the school-style test pages. A centre's practice, mocks and live classes have their own menus.
+const HIDDEN = ['/grades', '/reports', '/timetable', '/attendance', '/fees', '/cbt', '/exams'];
 
 // Menu words a centre uses instead of the school ones.
 const WORDS: Record<string, string> = {
