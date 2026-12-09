@@ -6,6 +6,7 @@ import { LoadError } from '@/components/load-error';
 import { useRouter } from 'next/navigation';
 import { SummaryStrip, Stat, StatSkeleton, Panel, LinkList } from '@/components/ui/summary';
 import { MyDay, useHome } from '@/components/home-panels';
+import { useIsCentre } from '@/lib/centre';
 
 const WORK = [
   { label: 'Mark attendance', text: 'Record who is in class today.', href: '/teacher/attendance' },
@@ -14,8 +15,17 @@ const WORK = [
   { label: 'Timetable', text: 'Your weekly schedule.', href: '/teacher/timetable' },
 ];
 
+const CENTRE_WORK = [
+  { label: 'Live classes', text: 'Start or schedule a class.', href: '/teacher/live' },
+  { label: 'Practice progress', text: 'See how each batch is doing on past questions.', href: '/teacher/practice' },
+  { label: 'Our questions', text: 'Add your own practice questions.', href: '/teacher/questions' },
+  { label: 'My students', text: 'The batches you teach and their students.', href: '/teacher/classes' },
+  { label: 'CBT', text: 'Set a test and see the results.', href: '/teacher/cbt' },
+];
+
 export default function TeacherDashboard() {
   const router = useRouter();
+  const centre = useIsCentre();
   const [stats, setStats] = useState({ classes: 0, students: 0, subjects: 0, examSessions: 0, avgScore: 0 });
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -64,18 +74,18 @@ export default function TeacherDashboard() {
     <div className="max-w-[1120px]">
       <header className="mb-6">
         <h1 className="text-[22px] font-semibold text-ink leading-tight">Overview</h1>
-        <p className="text-[13px] text-muted mt-1">Your classes, students and exams.</p>
+        <p className="text-[13px] text-muted mt-1">{centre ? 'Your batches, students and live classes.' : 'Your classes, students and exams.'}</p>
       </header>
 
       <div className="mb-6"><MyDay home={home} /></div>
 
-      {failed && <LoadError what="your classes and students" onRetry={() => setAttempt(a => a + 1)} />}
-      {!failed && <SummaryStrip className="mb-6">
+      {failed && <LoadError what={centre ? 'your batches and students' : 'your classes and students'} onRetry={() => setAttempt(a => a + 1)} />}
+      {!failed && <SummaryStrip cols={centre ? 3 : 4} className="mb-6">
         {loading ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />) : (
           <>
-            <Stat label="Classes" value={stats.classes} />
+            <Stat label={centre ? 'Batches' : 'Classes'} value={stats.classes} />
             <Stat label="Students" value={stats.students.toLocaleString()} />
-            <Stat label="Subjects" value={stats.subjects} />
+            {!centre && <Stat label="Subjects" value={stats.subjects} />}
             <Stat
               label="Online exam attempts"
               value={stats.examSessions}
@@ -86,7 +96,7 @@ export default function TeacherDashboard() {
       </SummaryStrip>}
 
       <Panel title="Where to work">
-        <LinkList items={WORK} />
+        <LinkList items={centre ? CENTRE_WORK : WORK} />
       </Panel>
     </div>
   );

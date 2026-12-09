@@ -313,7 +313,7 @@ export function OnboardForm({ kind }: { kind: 'school' | 'centre' }) {
   const preview: [string, string][] = [
     [centre ? 'Centre' : 'School', form.schoolName],
     ['Location', form.lga && form.state ? `${form.lga}, ${form.state}` : ''],
-    ['Type', form.schoolType],
+    ...(centre ? [] : [['Type', form.schoolType] as [string, string]]),
     ['Administrator', form.proprietorName],
   ];
 
@@ -394,6 +394,7 @@ export function OnboardForm({ kind }: { kind: 'school' | 'centre' }) {
             {fieldErrors.schoolType && <p className="text-[13px] text-danger mt-1.5">{fieldErrors.schoolType}</p>}
           </fieldset>}
 
+          {!centre && <>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="school-session" className="block text-sm font-medium text-ink mb-1.5">Session</label>
@@ -411,6 +412,7 @@ export function OnboardForm({ kind }: { kind: 'school' | 'centre' }) {
             </div>
           </div>
           <p className="text-[13px] text-muted -mt-2">The session and term your school is in now. You can change them later in settings.</p>
+          </>}
 
           <TextField id="school-students" label={centre ? 'How many students does your centre have?' : 'How many students does your school have?'} type="number"
             min={1} inputMode="numeric" value={form.students}

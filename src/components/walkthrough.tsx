@@ -62,6 +62,29 @@ export const GUIDES: Record<string, Step[]> = {
   ],
 };
 
+// What a tutorial centre's people are shown instead: batches and live classes, no grades, report cards or timetables.
+const CENTRE_GUIDES: Record<string, Step[]> = {
+  school_admin: [
+    nav('/dashboard/teachers', 'Tutors', 'Add your tutors', 'Add your tutors here and give them sign-in details.'),
+    nav('/dashboard/students?tab=classes', 'Batches', 'Create your batches', 'A batch is a group that learns together. Do this before you add students.'),
+    nav('/dashboard/students', 'Students', 'Add your students', 'Add them one at a time or import a file. Keep the sign-in details the import gives you.'),
+    nav('/dashboard/live', 'Live classes', 'Schedule a live class', 'Pick a batch and a time. Students join from their own page.'),
+    nav('/dashboard/questions', 'Our questions', 'Add your own questions', 'Past JAMB and WAEC questions are already there. Add your own here.'),
+  ],
+  teacher: [
+    nav('/teacher/classes', 'My students', 'Check your batches', 'If a batch is missing, ask your centre administrator.'),
+    nav('/teacher/live', 'Live classes', 'Take a live class', 'Start a class here when it is time. Students join from their page.'),
+    nav('/teacher/practice', 'Practice progress', 'See how students practise', 'Find who is practising and which topics are weak.'),
+    nav('/teacher/questions', 'Our questions', 'Add your own questions', 'Add questions for your batches to practise.'),
+  ],
+  student: [
+    nav('/student/practice', 'Past questions', 'Practise past questions', 'Choose JAMB or WAEC, a subject, and a year or topic. You see the answer after each question.'),
+    nav('/student/live', 'Live classes', 'Join a live class', 'Your classes show here. Join when it starts.'),
+    nav('/student/exams', 'CBT', 'Find your tests', 'Before test day, sign in and open this page on the device you will use. Your account works on one device at a time.'),
+  ],
+};
+CENTRE_GUIDES.admin_officer = CENTRE_GUIDES.school_admin;
+
 // Roles that belong to one school, and so can be held back by that school's unpaid bill.
 const SCHOOL_ROLES = ['school_admin', 'admin_officer', 'principal', 'teacher', 'bursary', 'student'];
 // Who can pay. Matches BILLING_ROLES in lib/api.ts.
@@ -117,8 +140,9 @@ function paymentTourSeen(userId: string) {
  * The first sign-in tour, in two parts. A school that has not paid is shown how to pay;
  * the tour of the app starts once it can open the app.
  */
-export function Walkthrough({ role, userId = '', onClose }: { role: string; userId?: string; onClose: () => void }) {
+export function Walkthrough({ role, userId = '', centre = false, onClose }: { role: string; userId?: string; centre?: boolean; onClose: () => void }) {
   const pathname = usePathname();
+  const steps = (centre && CENTRE_GUIDES[role]) || GUIDES[role];
   const needsCheck = SCHOOL_ROLES.includes(role);
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [payDismissed, setPayDismissed] = useState(false);
@@ -146,7 +170,7 @@ export function Walkthrough({ role, userId = '', onClose }: { role: string; user
     void auth.finishWalkthrough().catch(() => undefined);
   };
 
-  if (!needsCheck) return <Tour steps={GUIDES[role]} onSkip={finish} onDone={finish} />;
+  if (!needsCheck) return <Tour steps={steps} onSkip={finish} onDone={finish} />;
   if (!status) return null;
 
   if (status.enforce && status.state === 'pending') {
@@ -161,7 +185,7 @@ export function Walkthrough({ role, userId = '', onClose }: { role: string; user
     return <Tour key="pay" steps={paymentSteps(status)} lastLabel="Got it" onSkip={dismiss} onDone={dismiss} />;
   }
 
-  return <Tour key="app" steps={GUIDES[role]} onSkip={finish} onDone={finish} />;
+  return <Tour key="app" steps={steps} onSkip={finish} onDone={finish} />;
 }
 
 /** Opens each step's page and points at the real thing on screen. */

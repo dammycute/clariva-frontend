@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { ImportWizard } from '@/components/import-wizard';
 import { PromoteDialog } from './promote-dialog';
+import { useIsCentre } from '@/lib/centre';
 import Link from 'next/link';
 import { Search, Download, Upload, ChevronUp, Eye, Pencil, X } from 'lucide-react';
 
@@ -30,6 +31,8 @@ const LOADED_ON_EDIT = ['gender', 'class_group', 'guardian_name', 'guardian_phon
 const STATUSES = ['active', 'suspended', 'inactive', 'graduated', 'transferred', 'withdrawn'];
 
 export default function StudentsTab() {
+  const centre = useIsCentre();
+  const group = centre ? 'batch' : 'class';
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
   const [search, setSearch] = useState('');
@@ -126,12 +129,12 @@ export default function StudentsTab() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2.5 bg-surface border border-line rounded px-3.5 py-2.5 flex-1 max-w-lg">
           <span className="text-sm" aria-hidden="true"><Search size={16} /></span>
-          <input type="text" placeholder="Search by name, admission number…" value={search}
+          <input type="text" placeholder={centre ? 'Search by name or student ID…' : 'Search by name, admission number…'} value={search}
             onChange={e => setSearch(e.target.value)}
             className="flex-1 border-none bg-transparent text-sm text-ink outline-none placeholder:text-muted" />
           <select value={filterClass} onChange={e => setFilterClass(e.target.value)}
             className="text-sm border border-line rounded px-2.5 py-1.5 bg-surface text-muted outline-none">
-            <option value="">All classes</option>
+            <option value="">{centre ? 'All batches' : 'All classes'}</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
@@ -142,7 +145,7 @@ export default function StudentsTab() {
             downloadCsv('students.csv', h, r);
           }} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Download size={16} aria-hidden="true" /> Export CSV</button>
           <button onClick={() => setShowImport(true)} className="text-sm px-3.5 py-2 rounded border border-line text-muted hover:bg-surface-2 inline-flex items-center gap-1.5"><Upload size={16} aria-hidden="true" /> Import from spreadsheet</button>
-          <button onClick={() => setShowPromote(true)} className="text-sm px-3.5 py-2 rounded border border-brand text-ink hover:bg-surface-2 inline-flex items-center gap-1.5"><ChevronUp size={16} aria-hidden="true" /> Promote</button>
+          {!centre && <button onClick={() => setShowPromote(true)} className="text-sm px-3.5 py-2 rounded border border-brand text-ink hover:bg-surface-2 inline-flex items-center gap-1.5"><ChevronUp size={16} aria-hidden="true" /> Promote</button>}
           <button onClick={openAdd} className="text-sm px-3.5 py-2 rounded bg-brand text-brand-ink hover:opacity-90">+ Add Student</button>
         </div>
       </div>
@@ -165,7 +168,7 @@ export default function StudentsTab() {
               <tr className="text-xs font-semibold text-muted bg-page">
                 <th className="text-left px-4 py-3">Student</th>
                 <th className="text-left px-4 py-3">Adm. No.</th>
-                <th className="text-left px-4 py-3">Class</th>
+                <th className="text-left px-4 py-3">{centre ? 'Batch' : 'Class'}</th>
                 <th className="text-left px-4 py-3">Guardian</th>
                 <th className="text-left px-4 py-3">Phone</th>
                 <th className="text-left px-4 py-3">Status</th>
@@ -235,7 +238,7 @@ export default function StudentsTab() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="stu-admission" className="block text-xs font-semibold text-muted mb-1">Admission number</label>
+                  <label htmlFor="stu-admission" className="block text-xs font-semibold text-muted mb-1">{centre ? 'Student ID' : 'Admission number'}</label>
                   <input id="stu-admission" value={form.admission_no} onChange={e => setForm({ ...form, admission_no: e.target.value })}
                     placeholder={editingId ? '' : 'Made for you if left empty'}
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
@@ -263,10 +266,10 @@ export default function StudentsTab() {
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-muted mb-1">Class</label>
+                  <label className="block text-xs font-semibold text-muted mb-1">{centre ? 'Batch' : 'Class'}</label>
                   <select value={form.class_group} onChange={e => setForm({ ...form, class_group: e.target.value })}
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                    <option value="">Select class</option>
+                    <option value="">Select {group}</option>
                     {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
@@ -290,7 +293,7 @@ export default function StudentsTab() {
                 </div>
               </div>
               <div className="border-t border-line pt-3.5">
-                <p className="text-xs font-semibold text-muted mb-3">Guardian Information</p>
+                <p className="text-xs font-semibold text-muted mb-3">{centre ? 'Parent or guardian (optional)' : 'Guardian Information'}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-muted mb-1">Name</label>

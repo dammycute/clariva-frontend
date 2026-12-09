@@ -40,6 +40,23 @@ export function schoolNav(nav: NavSection[]): NavSection[] {
     .filter(s => s.items.length > 0);
 }
 
+// Plain sentences that say "school", "class" or "teacher": the centre's words for them.
+const SWAPS: [RegExp, string][] = [
+  [/\bschools\b/g, 'centres'], [/\bSchools\b/g, 'Centres'], [/\bschool\b/g, 'centre'], [/\bSchool\b/g, 'Centre'],
+  [/\bclasses\b/g, 'batches'], [/\bClasses\b/g, 'Batches'], [/\bclass\b/g, 'batch'], [/\bClass\b/g, 'Batch'],
+  [/\bteachers\b/g, 'tutors'], [/\bTeachers\b/g, 'Tutors'], [/\bteacher\b/g, 'tutor'], [/\bTeacher\b/g, 'Tutor'],
+];
+
+/** A sentence in the centre's own words (a school keeps its text). */
+export const centreText = (text: string, centre: boolean) =>
+  centre ? SWAPS.reduce((out, [from, to]) => out.replace(from, to), text) : text;
+
 /** True inside a tutorial centre's portal. Set by PortalShell from /auth/me/. */
 export const CentreContext = createContext(false);
 export const useIsCentre = () => useContext(CentreContext);
+
+/** `words('Your school ...')` gives the centre's wording inside a centre, and the same text in a school. */
+export function useWords() {
+  const centre = useIsCentre();
+  return (text: string) => centreText(text, centre);
+}
