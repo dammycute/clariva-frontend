@@ -29,7 +29,7 @@ export const placesForBlocks = (blocks: number) => blocks * BLOCK_SIZE + BUFFER_
  */
 export type CentrePlan = { plan: number; name: string; students: number; price: number };
 export const CENTRE_PLANS: CentrePlan[] = [
-  { plan: 1, name: 'Starter', students: 50, price: 10000 },
+  { plan: 1, name: 'Starter', students: 50, price: 5000 },
   { plan: 2, name: 'Growth', students: 150, price: 25000 },
   { plan: 3, name: 'Large', students: 400, price: 50000 },
 ];
