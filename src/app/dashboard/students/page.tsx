@@ -5,11 +5,14 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import StudentsTab from './students-tab';
 import ClassesTab from './classes-tab';
 import HandoutTab from './handout-tab';
+import BatchesTab from './batches-tab';
+import { useIsCentre } from '@/lib/centre';
 import { Users, BookOpen, KeyRound } from 'lucide-react';
 
 function StudentsPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const centre = useIsCentre();
   type Tab = 'students' | 'classes' | 'signin';
   const [tab, setTab] = useState<Tab>('students');
   useEffect(() => {
@@ -26,8 +29,8 @@ function StudentsPageInner() {
     <div>
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-2xl font-semibold text-ink">Students & Classes</h1>
-          <p className="text-xs text-muted mt-0.5">Manage student records and class structure</p>
+          <h1 className="text-2xl font-semibold text-ink">{centre ? 'Students & Batches' : 'Students & Classes'}</h1>
+          <p className="text-xs text-muted mt-0.5">{centre ? 'Manage student records and the batches they learn in' : 'Manage student records and class structure'}</p>
         </div>
       </div>
 
@@ -47,7 +50,7 @@ function StudentsPageInner() {
             tab === 'classes' ? 'bg-brand text-brand-ink' : 'text-muted hover:text-ink'
           }`}
         >
-          <BookOpen size={16} aria-hidden="true" className="inline align-[-3px] mr-1.5" />Classes
+          <BookOpen size={16} aria-hidden="true" className="inline align-[-3px] mr-1.5" />{centre ? 'Batches' : 'Classes'}
         </button>
         <button
           onClick={() => go('signin')}
@@ -59,7 +62,7 @@ function StudentsPageInner() {
         </button>
       </div>
 
-      {tab === 'students' ? <StudentsTab /> : tab === 'classes' ? <ClassesTab /> : <HandoutTab />}
+      {tab === 'students' ? <StudentsTab /> : tab === 'classes' ? (centre ? <BatchesTab /> : <ClassesTab />) : <HandoutTab />}
     </div>
   );
 }

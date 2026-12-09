@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsCentre } from '@/lib/centre';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, auth } from '@/lib/api';
@@ -16,6 +17,7 @@ const MESSAGE_SWITCHES = [
 
 export default function SettingsPage() {
   const router = useRouter();
+  const centre = useIsCentre();
   const [school, setSchool] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -73,8 +75,8 @@ export default function SettingsPage() {
   return (
     <div className="max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">School Settings</h1>
-        <p className="text-xs text-muted mt-0.5">Manage your school profile and current academic session</p>
+        <h1 className="text-2xl font-semibold text-ink">{centre ? 'Centre Settings' : 'School Settings'}</h1>
+        <p className="text-xs text-muted mt-0.5">{centre ? 'Manage your centre profile and sign-in rules' : 'Manage your school profile and current academic session'}</p>
       </div>
 
       {message && (
@@ -85,10 +87,10 @@ export default function SettingsPage() {
 
       <form onSubmit={handleSave} className="space-y-5">
         <div className="bg-surface border border-line rounded p-5">
-          <h2 className="text-sm font-semibold text-ink mb-4">School Information</h2>
+          <h2 className="text-sm font-semibold text-ink mb-4">{centre ? 'Centre information' : 'School Information'}</h2>
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
-              <label htmlFor="school-name" className="block text-xs font-semibold text-muted mb-1">School Name</label>
+              <label htmlFor="school-name" className="block text-xs font-semibold text-muted mb-1">{centre ? 'Centre name' : 'School Name'}</label>
               <input id="school-name" value={(school?.name as string) || ''} onChange={e => update('name', e.target.value)}
                 className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
             </div>
@@ -97,11 +99,11 @@ export default function SettingsPage() {
               <input id="school-subdomain" value={(school?.subdomain as string) || ''} readOnly
                 className="w-full px-3 py-2.5 rounded border border-line text-sm bg-page text-muted" />
             </div>
-            <div>
+            {!centre && <div>
               <label htmlFor="school-type" className="block text-xs font-semibold text-muted mb-1">School Type</label>
               <input id="school-type" value={(school?.school_type as string) || ''} onChange={e => update('school_type', e.target.value)}
                 className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
-            </div>
+            </div>}
             <div className="col-span-2">
               <label htmlFor="school-address" className="block text-xs font-semibold text-muted mb-1">Address</label>
               <textarea id="school-address" value={(school?.address as string) || ''} onChange={e => update('address', e.target.value)} rows={2}
@@ -120,6 +122,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {!centre && (
         <div className="bg-surface border border-line rounded p-5">
           <h2 className="text-sm font-semibold text-ink mb-4">Current Session</h2>
           <label className="flex items-start gap-2.5 cursor-pointer mb-4">
@@ -166,12 +169,15 @@ export default function SettingsPage() {
           )}
         </div>
 
+        )}
+        {!centre && (
         <div className="bg-surface border border-line rounded p-5">
           <h2 className="text-sm font-semibold text-ink mb-1">Levels and sections</h2>
           <p className="text-xs text-muted mb-4">Tick the sections your school teaches. Every list of year groups uses these.</p>
           <LevelsSettings />
         </div>
 
+        )}
         <div className="bg-surface border border-line rounded p-5">
           <h2 className="text-sm font-semibold text-ink mb-4">Student sign-in</h2>
           <label className="flex items-start gap-2.5 cursor-pointer">
@@ -181,12 +187,13 @@ export default function SettingsPage() {
             <span className="text-sm text-ink">
               One device at a time
               <span className="block text-xs text-muted mt-0.5">
-                A student who signs in on a new device is signed out of the old one. During a running exam, a different device cannot sign in until the exam is submitted or a teacher signs the student out.
+                A student who signs in on a new device is signed out of the old one. During a running exam, a different device cannot sign in until the exam is submitted or a {centre ? 'tutor' : 'teacher'} signs the student out.
               </span>
             </span>
           </label>
         </div>
 
+        {!centre && (
         <div className="bg-surface border border-line rounded p-5">
           <h2 className="text-sm font-semibold text-ink mb-1">Messages to families</h2>
           <p className="text-xs text-muted mb-4">Off until you turn them on. Only parents and guardians with a real email address are written to. Marks and report details are never put in a message.</p>
@@ -205,16 +212,17 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        )}
         <div className="bg-surface border border-line rounded p-5">
-          <h2 className="text-sm font-semibold text-ink mb-4">Proprietor / Contact</h2>
+          <h2 className="text-sm font-semibold text-ink mb-4">{centre ? 'Owner / Contact' : 'Proprietor / Contact'}</h2>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="proprietor-name" className="block text-xs font-semibold text-muted mb-1">Proprietor Name</label>
+              <label htmlFor="proprietor-name" className="block text-xs font-semibold text-muted mb-1">{centre ? 'Owner name' : 'Proprietor Name'}</label>
               <input id="proprietor-name" value={(school?.proprietor_name as string) || ''} onChange={e => update('proprietor_name', e.target.value)}
                 className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
             </div>
             <div>
-              <label htmlFor="proprietor-phone" className="block text-xs font-semibold text-muted mb-1">Proprietor Phone</label>
+              <label htmlFor="proprietor-phone" className="block text-xs font-semibold text-muted mb-1">{centre ? 'Owner phone' : 'Proprietor Phone'}</label>
               <input id="proprietor-phone" value={(school?.proprietor_phone as string) || ''} onChange={e => update('proprietor_phone', e.target.value)}
                 className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
             </div>

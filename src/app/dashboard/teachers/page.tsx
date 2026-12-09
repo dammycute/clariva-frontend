@@ -8,9 +8,12 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
 } from '@/components/ui/table';
 import { Search, Download, Upload, Pencil, X, Check } from 'lucide-react';
+import { centreText, useIsCentre } from '@/lib/centre';
 
 interface Staff { id: string; full_name: string; role: string; qualification: string | null; subjects: string[] | null; phone: string | null; email: string | null; date_joined: string | null; status: string; has_account: boolean; form_classes: { id: string; name: string }[]; }
 
+// A tutorial centre has tutors, an admin and someone for the money: no principals, nurses or drivers.
+const CENTRE_STAFF_ROLES = ['Teacher', 'Admin', 'Accountant', 'Bursar'];
 const STAFF_ROLES = ['Teacher', 'Principal', 'Vice Principal', 'Head of Department', 'Admin', 'Accountant', 'Bursar', 'Nurse', 'Librarian', 'IT Support', 'Security', 'Driver', 'Cleaner'];
 const QUALIFICATIONS = ['NCE', 'OND', 'HND', "Bachelor's", "Master's", 'PhD', 'Other'];
 
@@ -40,6 +43,9 @@ function getInitials(name: string) { return name.split(' ').map(w => w[0]).join(
 function getColor(name: string) { const i = name.split('').reduce((a, c) => a + c.charCodeAt(0), 0); return COLORS[i % COLORS.length]; }
 
 export default function StaffPage() {
+  const centre = useIsCentre();
+  const roles = centre ? CENTRE_STAFF_ROLES : STAFF_ROLES;
+  const roleName = (role: string) => centreText(role, centre);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [search, setSearch] = useState('');
   const [filterRole, setFilterRole] = useState('');
@@ -160,7 +166,7 @@ export default function StaffPage() {
     <div>
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-2xl font-semibold text-ink">Teachers & Staff</h1>
+          <h1 className="text-2xl font-semibold text-ink">{centre ? 'Tutors & Staff' : 'Teachers & Staff'}</h1>
           <p className="text-xs text-muted mt-0.5">{staff.filter(s => (s.status || 'active') === 'active').length} active · {staff.filter(s => s.status === 'inactive').length} inactive</p>
         </div>
         <div className="flex gap-2">
@@ -184,7 +190,7 @@ export default function StaffPage() {
         <select value={filterRole} onChange={e => setFilterRole(e.target.value)}
           className="text-sm border border-line rounded px-2.5 py-1.5 bg-surface text-muted outline-none">
           <option value="">All roles</option>
-          {STAFF_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+          {roles.map(r => <option key={r} value={r}>{roleName(r)}</option>)}
         </select>
       </div>
 
@@ -199,7 +205,7 @@ export default function StaffPage() {
               <TableRow className="text-xs font-semibold text-muted bg-page">
                 <TableHead className="text-left px-4 py-3">Staff</TableHead>
                 <TableHead className="text-left px-4 py-3">Role</TableHead>
-                <TableHead className="text-left px-4 py-3">Assigned Classes</TableHead>
+                <TableHead className="text-left px-4 py-3">{centre ? 'Batches' : 'Assigned Classes'}</TableHead>
                 <TableHead className="text-left px-4 py-3">Subjects</TableHead>
                 <TableHead className="text-left px-4 py-3">Contact</TableHead>
                 <TableHead className="text-left px-4 py-3">Joined</TableHead>
@@ -219,7 +225,7 @@ export default function StaffPage() {
                         <div><div>{s.full_name}</div>{s.email && <div className="text-xs text-muted">{s.email}</div>}</div>
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-3"><span className={`px-2 py-0.5 rounded text-xs font-semibold ${s.role === 'Teacher' ? 'bg-brand-soft text-ink' : s.role === 'Principal' || s.role === 'Vice Principal' ? 'bg-warning/10 text-warning' : 'bg-page text-muted'}`}>{s.role}</span></TableCell>
+                    <TableCell className="px-4 py-3"><span className={`px-2 py-0.5 rounded text-xs font-semibold ${s.role === 'Teacher' ? 'bg-brand-soft text-ink' : s.role === 'Principal' || s.role === 'Vice Principal' ? 'bg-warning/10 text-warning' : 'bg-page text-muted'}`}>{roleName(s.role)}</span></TableCell>
                     <TableCell className="px-4 py-3 max-w-[160px]">
                       <div className="flex flex-wrap gap-1">{s.form_classes?.length ? s.form_classes.map((cls, i) => <span key={i} className="text-xs bg-brand-soft text-ink px-1.5 py-0.5 rounded">{cls.name}</span>) : <span className="text-muted">-</span>}</div>
                     </TableCell>
@@ -342,7 +348,7 @@ export default function StaffPage() {
                     aria-invalid={fieldErrors.role ? true : undefined}
                     aria-describedby={fieldErrors.role ? 'err-role' : undefined}
                     className="w-full px-3 py-2 rounded border border-line text-sm outline-none focus:border-brand bg-surface">
-                    {STAFF_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                    {roles.map(r => <option key={r} value={r}>{roleName(r)}</option>)}
                   </select>
                   <FieldError id="err-role" msg={fieldErrors.role} />
                 </div>

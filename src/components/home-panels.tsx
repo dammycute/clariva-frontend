@@ -1,5 +1,6 @@
 'use client';
 
+import { useWords } from '@/lib/centre';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, portal, type HomeData } from '@/lib/api';
@@ -57,13 +58,14 @@ export function ApprovalQueue({ base, home }: { base: string; home: ReturnType<t
 
 /** Teacher: each of my classes today, with what is still to do. */
 export function MyDay({ home }: { home: ReturnType<typeof useHome> }) {
+  const words = useWords();
   const { data, failed, reload } = home;
   return (
     <>
-      <Panel title="My classes today">
+      <Panel title={words("My classes today")}>
         {failed ? <LoadError what="your classes" onRetry={reload} />
           : !data ? <Waiting>Loading…</Waiting>
-          : (data.classes ?? []).length === 0 ? <Waiting>No classes are set for you yet. Ask your school admin to say who teaches what.</Waiting>
+          : (data.classes ?? []).length === 0 ? <Waiting>{words('No classes are set for you yet. Ask your school admin to say who teaches what.')}</Waiting>
           : (
             <ul className="divide-y divide-line">
               {data.classes!.map(c => (

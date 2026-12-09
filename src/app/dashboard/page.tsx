@@ -9,6 +9,8 @@ import { SetupGuide } from '@/components/setup-guide';
 import { SetupNext } from '@/components/setup-next';
 import { useSetupStatus } from '@/lib/use-setup-status';
 import { billing, blockedReason, type BillingStatus } from '@/lib/billing';
+import { CentreHome } from '@/components/centre-home';
+import { useIsCentre } from '@/lib/centre';
 import { TermChangedNotice, type SessionInfo } from '@/components/term-changed-notice';
 
 type Student = { id: string; first_name: string; last_name: string; admission_no: string; class_name?: string; student_status: string };
@@ -24,7 +26,7 @@ const SHORTCUTS = [
 
 type Attention = { tone: 'danger' | 'warning' | 'info'; text: string; action: string; href: string };
 
-export default function DashboardHome() {
+function SchoolHome() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [stats, setStats] = useState({
@@ -217,4 +219,9 @@ export default function DashboardHome() {
       )}
     </div>
   );
+}
+
+/** A tutorial centre gets its own home: no terms, grades, report cards or fees. */
+export default function DashboardHome() {
+  return useIsCentre() ? <CentreHome /> : <SchoolHome />;
 }

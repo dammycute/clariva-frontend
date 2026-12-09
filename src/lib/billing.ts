@@ -23,6 +23,23 @@ export function blocksForStudents(students: number): number {
 export const priceForStudents = (students: number) => blocksForStudents(students) * PRICE_PER_BLOCK;
 export const placesForBlocks = (blocks: number) => blocks * BLOCK_SIZE + BUFFER_STUDENTS;
 
+/**
+ * Tutorial centres pay by the month for a plan, not by school term blocks. These are PLACEHOLDER prices and
+ * must match CENTRE_PLANS in backend/apps/billing/services.py (the server prices every payment itself).
+ */
+export type CentrePlan = { plan: number; name: string; students: number; price: number };
+export const CENTRE_PLANS: CentrePlan[] = [
+  { plan: 1, name: 'Starter', students: 50, price: 5000 },
+  { plan: 2, name: 'Growth', students: 150, price: 15000 },
+  { plan: 3, name: 'Large', students: 400, price: 40000 },
+];
+
+/** The smallest plan that covers this many students, or null when it is over the largest. */
+export function centrePlanFor(students: number): CentrePlan | null {
+  if (!Number.isFinite(students) || students < 1) return null;
+  return CENTRE_PLANS.find(p => students <= p.students) ?? null;
+}
+
 export const naira = (koboOrNaira: number, kobo = false): string => {
   const value = kobo ? koboOrNaira / 100 : koboOrNaira;
   return `₦${Math.round(value).toLocaleString('en-NG')}`;
@@ -50,6 +67,10 @@ export type BillingStatus = {
     current_term: string; current_academic_year: string;
   };
   enforce: boolean;
+  /** A tutorial centre: paid by the month for a plan, with no term dates. */
+  centre?: boolean;
+  plan?: number;
+  plans?: CentrePlan[];
   state: BillingState;
   access_until: string | null;
   students: number;
@@ -122,6 +143,7 @@ export function blockedReason(status: BillingStatus): string {
       : 'Payment is not open for this term yet.',
     no_students: 'Add your students first, so we know what to bill for.',
     suspended: 'This school account is suspended. Contact support.',
+    too_large: 'A centre of this size needs a custom plan. Please contact us.',
   };
   return reasons[status.blocked_reason || ''] || '';
 }

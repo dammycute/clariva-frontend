@@ -1,20 +1,8 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, Check, FileQuestion, MonitorCheck, TrendingUp, Video } from 'lucide-react';
 import { Reveal } from '@/components/landing/reveal';
-import { Logo } from '@/components/logo';
 import { naira } from '@/lib/pricing';
-
-export const metadata: Metadata = {
-  title: { absolute: 'Clarriva for tutorial centres: JAMB and WAEC practice, mocks and live classes' },
-  alternates: { canonical: '/centres' },
-  description:
-    'Past questions with explanations, JAMB and WAEC style mock exams, live classes and student progress for tutorial centres.',
-  openGraph: {
-    title: 'Clarriva for tutorial centres',
-    description: 'Past questions, mock exams and live classes for JAMB and WAEC centres.',
-  },
-};
+import { CENTRE_PLANS } from '@/lib/billing';
 
 const BTN = 'inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full text-[15px] font-medium transition-[opacity,transform,background-color] duration-150 active:scale-[0.98]';
 const PRIMARY = `${BTN} bg-ink text-page hover:opacity-85`;
@@ -41,12 +29,10 @@ const STEPS = [
   ['Start practising', 'Students sign in and practise. You set mocks, hold live classes and follow progress.'],
 ] as const;
 
-// PLACEHOLDER prices. Replace with the real prices before launch.
-const PLANS = [
-  { name: 'Starter', students: 'Up to 50 students', price: 10000 },
-  { name: 'Growth', students: 'Up to 150 students', price: 25000, featured: true },
-  { name: 'Large', students: 'Up to 400 students', price: 50000 },
-] as const;
+// The plans and their (placeholder) prices live in lib/billing.ts, so this page and billing cannot disagree.
+const PLANS = CENTRE_PLANS.map(p => ({
+  name: p.name, students: `Up to ${p.students} students`, price: p.price, ...(p.plan === 2 ? { featured: true } : {}),
+}));
 const INCLUDED = ['Past questions practice', 'Mock exams and CBT', 'Live classes', 'Progress by student and batch', 'Your own questions'];
 
 const FAQ = [
@@ -56,33 +42,9 @@ const FAQ = [
   ['Can parents sign in?', 'Not for now. Centres see their students, and students see their own progress.'],
 ] as const;
 
-export default function CentresPage() {
+export function CentresMain() {
   return (
-    <div className="landing min-h-dvh text-ink">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-surface focus:px-3 focus:py-2 focus:rounded">
-        Skip to content
-      </a>
-
-      <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 h-[72px] flex items-center justify-between gap-3 sm:gap-6">
-          <Link href="/" aria-label="Clarriva home" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
-          <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
-            <a href="#features" className="text-[15px] text-muted hover:text-ink py-3">What you get</a>
-            <a href="#start" className="text-[15px] text-muted hover:text-ink py-3">How it works</a>
-            <a href="#pricing" className="text-[15px] text-muted hover:text-ink py-3">Pricing</a>
-            <a href="#faq" className="text-[15px] text-muted hover:text-ink py-3">Questions</a>
-          </nav>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link href="/login" className={`${SECONDARY} !h-10 !px-3.5 sm:!px-4 !text-[13px] sm:!text-sm whitespace-nowrap`}>Sign in</Link>
-            <Link href={SIGN_UP} className={`${PRIMARY} !h-10 !px-3.5 sm:!px-4 !text-[13px] sm:!text-sm whitespace-nowrap`}>
-              <span className="sm:hidden">Sign up</span>
-              <span className="hidden sm:inline">Sign up your centre</span>
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main id="main">
+    <>
         <section className="relative overflow-hidden">
           <div className="hero-glow" aria-hidden="true" />
           <div className="relative z-10 max-w-4xl mx-auto px-5 pt-16 pb-16 lg:pt-28 lg:pb-24 text-center">
@@ -165,19 +127,7 @@ export default function CentresPage() {
             ))}
           </dl>
         </section>
-      </main>
-
-      <footer className="border-t border-line">
-        <div className="max-w-6xl mx-auto px-5 py-8 flex flex-wrap items-center justify-between gap-4 text-[13px] text-muted">
-          <Logo className="h-6 w-auto" />
-          <nav aria-label="Footer" className="flex gap-5">
-            <Link href="/schools" className="hover:text-ink py-3">Clarriva for schools</Link>
-            <Link href="/terms" className="hover:text-ink py-3">Terms</Link>
-            <Link href="/login" className="hover:text-ink py-3">Sign in</Link>
-          </nav>
-        </div>
-        <p className="max-w-6xl mx-auto px-5 pb-6 text-xs text-muted">© Clarriva</p>
-      </footer>
-    </div>
+      
+    </>
   );
 }

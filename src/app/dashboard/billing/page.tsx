@@ -12,6 +12,8 @@ import { useStartPayment } from '@/lib/use-start-payment';
 import { Button } from '@/components/ui/button';
 import { Panel, Stat, StatSkeleton, SummaryStrip } from '@/components/ui/summary';
 import { cn } from '@/lib/utils';
+import { CentreBilling } from '@/components/centre-billing';
+import { useWords } from '@/lib/centre';
 
 const CHIP: Record<string, string> = {
   success: 'bg-success/10 text-success',
@@ -22,6 +24,7 @@ const CHIP: Record<string, string> = {
 
 export default function BillingPage() {
   const router = useRouter();
+  const words = useWords();
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,6 +96,12 @@ export default function BillingPage() {
     );
   }
 
+  // A tutorial centre pays by the month for a plan: its own page, with no terms or blocks.
+  if (status.centre) {
+    return <CentreBilling status={status} payments={payments} busy={busy} error={error}
+      onPay={(kind, students) => { void start(kind, students).then(result => { if (result && !result.ok) setError(result.message); }); }} />;
+  }
+
   const label = stateLabel(status.state);
   const term = status.next_term;
   const upgradeBlocks = Number(upgradeStudents) > 0 ? blocksForStudents(Number(upgradeStudents)) : 0;
@@ -118,7 +127,7 @@ export default function BillingPage() {
           {status.school.name}
           {status.school.state ? ` · ${status.school.state}` : ''}
           {' · '}{status.price_per_block.toLocaleString('en-NG')} naira per block of 50 students,
-          plus 10 free places for the school.
+          {words('plus 10 free places for the school.')}
         </p>
       </header>
 
@@ -290,7 +299,7 @@ export default function BillingPage() {
           <Panel title="How billing works">
             <ul className="p-4 space-y-3 text-[13px] text-muted">
               <li>₦{status.price_per_block.toLocaleString('en-NG')} per term for each block of 50 students.</li>
-              <li>10 free places come with the school, not with each block: one block covers 60 students, two cover 110, six cover 310.</li>
+              <li>{words('10 free places come with the school, not with each block:')} one block covers 60 students, two cover 110, six cover 310.</li>
               <li>A paid term runs to three weeks after the next term resumes.</li>
               <li>Nothing is restricted during those three weeks.</li>
               <li>Upgrades pay only the difference in blocks, with no proration.</li>

@@ -17,6 +17,11 @@ const ROLE_LABELS: Record<string, string> = {
   teacher: 'Teacher', bursary: 'Bursar', student: 'Student', super_admin: 'Super admin',
 };
 
+// What the same roles are called in a tutorial centre.
+const CENTRE_ROLE_LABELS: Record<string, string> = {
+  school_admin: 'Centre admin', admin_officer: 'Centre officer', teacher: 'Tutor',
+};
+
 interface PortalShellProps {
   nav: NavSection[];
   children: React.ReactNode;
@@ -36,7 +41,7 @@ interface PortalShellProps {
 export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showSchool = false, bell = false }: PortalShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [guide, setGuide] = useState<{ role: string; userId: string } | null>(null);
+  const [guide, setGuide] = useState<{ role: string; userId: string; centre: boolean } | null>(null);
   const [ready, setReady] = useState(false);
   const [userName, setUserName] = useState('');
   const [roleLabel, setRoleLabel] = useState('');
@@ -51,10 +56,11 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
       const full = `${user.first_name || ''} ${user.last_name || ''}`.trim();
       setUserName(full || user.email);
       setCentre(user.is_centre === true);
-      setRoleLabel(user.is_centre && user.role === 'teacher' ? 'Tutor' : ROLE_LABELS[user.role] || user.role.replace(/_/g, ' '));
+      if (user.is_centre) document.title = 'Clarriva: past questions, mock exams and live classes';
+      setRoleLabel(user.is_centre ? CENTRE_ROLE_LABELS[user.role] || ROLE_LABELS[user.role] || user.role.replace(/_/g, ' ') : ROLE_LABELS[user.role] || user.role.replace(/_/g, ' '));
       setReady(true);
       if (online && !user.must_change_password && user.walkthrough_done !== undefined && !user.walkthrough_done) {
-        setGuide({ role: user.role, userId: String(user.id) });
+        setGuide({ role: user.role, userId: String(user.id), centre: user.is_centre === true });
       }
       if (online && showSchool && user.school_id) {
         (api.schools.get(user.school_id) as Promise<{ name: string }>)

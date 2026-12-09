@@ -246,7 +246,7 @@ export default function LoginPage() {
     <div className="space-y-4">
       <TextField ref={staffEmailRef} id="staff-email" label="Email" type="email" autoComplete="username"
         value={staffEmail} onChange={e => setStaffEmail(e.target.value)}
-        onKeyDown={handleKeyDown(handleStaffLogin)} placeholder="admin@school.com" />
+        onKeyDown={handleKeyDown(handleStaffLogin)} placeholder={centre ? "you@yourcentre.com" : "admin@school.com"} />
       <PasswordField ref={staffPassRef} id="staff-password" label="Password" autoComplete="current-password"
         value={staffPassword} onChange={e => setStaffPassword(e.target.value)}
         onKeyDown={handleKeyDown(handleStaffLogin)} />
@@ -263,9 +263,9 @@ export default function LoginPage() {
 
   const renderStudentForm = () => (
     <div className="space-y-4">
-      <TextField ref={studentIdRef} id="student-id" label="Admission number" autoComplete="username"
+      <TextField ref={studentIdRef} id="student-id" label={centre ? "Student ID" : "Admission number"} autoComplete="username"
         value={studentId} onChange={e => setStudentId(e.target.value)}
-        onKeyDown={handleKeyDown(handleStudentLogin)} placeholder="e.g. QC/2026/00201" />
+        onKeyDown={handleKeyDown(handleStudentLogin)} placeholder={centre ? "e.g. C-001" : "e.g. QC/2026/00201"} />
       {schoolBox('student-school')}
       <PasswordField ref={studentPassRef} id="student-password" label="Password" autoComplete="current-password"
         value={studentPassword} onChange={e => setStudentPassword(e.target.value)}
