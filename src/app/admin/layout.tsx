@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { AdminShell } from '@/components/admin-shell';
 import type { NavSection } from '@/components/sidebar';
 import {
-  LayoutDashboard, School, Inbox, Users, ClipboardList, Wrench, CreditCard, CalendarClock, KeyRound,
+  LayoutDashboard, School, Inbox, Users, ClipboardList, Wrench, CreditCard, CalendarClock, KeyRound, Library,
 } from 'lucide-react';
 
 const icon = { size: 16, strokeWidth: 1.75 } as const;
@@ -21,6 +21,9 @@ const NAV: NavSection[] = [
   { section: 'Billing', items: [
     { label: 'Payments', href: '/admin/billing', icon: <CreditCard {...icon} /> },
     { label: 'Term calendars', href: '/admin/calendars', icon: <CalendarClock {...icon} /> },
+  ]},
+  { section: 'Content', items: [
+    { label: 'Past questions', href: '/admin/question-bank', icon: <Library {...icon} /> },
   ]},
   { section: 'Operations', items: [
     { label: 'Activity log', href: '/admin/audit', icon: <ClipboardList {...icon} /> },
