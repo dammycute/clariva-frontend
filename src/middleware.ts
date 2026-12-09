@@ -20,8 +20,8 @@ const RESERVED_SUBDOMAINS = new Set([
   'mail', 'smtp', 'cdn', 'static', 'assets', 'docs', 'help', 'support',
   'status', 'billing', 'pay', 'payments', 'school', 'schools', 'clariva', 'clarriva',
   'test', 'api-test', 'staging', 'dev',
-  // Tutorial centres' front page, and names we may use for it.
-  'tms', 'centres', 'centre', 'prep',
+  // Product pages and the names a tutorial centre could be confused with.
+  'centres', 'centre', 'prep', 'register',
 ]);
 
 /** The school named by the address the browser used, or '' for the main site. */
@@ -38,12 +38,6 @@ function subdomainOf(host: string): string {
     return sub && !sub.includes('.') && !RESERVED_SUBDOMAINS.has(sub) ? sub : '';
   }
   return '';
-}
-
-/** True on the tutorial centres' front-page address (tms.<domain>, or tms.localhost in development). */
-function isCentresHost(host: string): boolean {
-  const bare = (host || '').split(':')[0].toLowerCase();
-  return bare === 'tms.localhost' || (!!PLATFORM_DOMAIN && bare === `tms.${PLATFORM_DOMAIN}`);
 }
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
@@ -86,9 +80,8 @@ export async function middleware(request: NextRequest) {
 
   // `/guardian` is the guardian login page and `/admin/login` the console sign-in page;
   // `/guardian/dashboard` and the rest of `/admin` stay protected.
-  if (pathname === '/' || pathname === '/centres' || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/twitter-image') || pathname.startsWith('/apple-icon') || pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/manifest.webmanifest' || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms' || pathname === '/forgot-password' || pathname === '/set-password' || pathname === '/unsubscribe') {
-    // On a school's own address the root is that school's sign-in page; on the centres' address it is their front page.
-    if (pathname === '/' && isCentresHost(request.headers.get('host') || '')) return pass('/centres');
+  if (pathname === '/' || pathname === '/centres' || pathname === '/schools' || pathname.startsWith('/register') || pathname === '/login' || pathname === '/admin/login' || pathname.startsWith('/opengraph-image') || pathname.startsWith('/twitter-image') || pathname.startsWith('/apple-icon') || pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/manifest.webmanifest' || pathname.startsWith('/onboard') || pathname === '/guardian' || pathname === '/terms' || pathname === '/forgot-password' || pathname === '/set-password' || pathname === '/unsubscribe') {
+    // On a school's or centre's own address the root is its sign-in page; on the main site it is the home page.
     return pass(pathname === '/' && school ? '/login' : undefined);
   }
 

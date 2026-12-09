@@ -145,7 +145,7 @@ export default function TermsPage() {
         <p className="text-[13px] text-muted mt-12 pt-6 border-t border-line">
           <Link href="/" className="underline underline-offset-2 hover:text-ink">Home</Link>
           {' · '}
-          <Link href="/onboard" className="underline underline-offset-2 hover:text-ink">Set up a school</Link>
+          <Link href="/register" className="underline underline-offset-2 hover:text-ink">Register</Link>
           {' · '}
           <Link href="/login" className="underline underline-offset-2 hover:text-ink">Sign in</Link>
         </p>

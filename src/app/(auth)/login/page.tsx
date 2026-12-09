@@ -295,7 +295,8 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      sideLink={centre ? { href: '/onboard?centre=1', label: 'Set up your centre' } : { href: '/onboard', label: 'Set up your school' }}
+      variant={centre ? 'centre' : 'school'}
+      sideLink={centre ? { href: '/register/centre', label: 'Set up your centre' } : { href: '/register/school', label: 'Set up your school' }}
       aside={centre ? (
         <p className="text-lg leading-relaxed text-white/85 max-w-[300px] text-pretty">
           Past questions, mock exams and live classes for your centre.
@@ -336,7 +337,7 @@ export default function LoginPage() {
 
       <p className="text-[13px] text-muted mt-8">
         Need help? Ask your {who} administrator.{' '}
-        <Link href={centre ? '/onboard?centre=1' : '/onboard'} className="lg:hidden underline underline-offset-2 hover:text-ink">Set up your {who}</Link>
+        <Link href={centre ? '/register/centre' : '/register/school'} className="lg:hidden underline underline-offset-2 hover:text-ink">Set up your {who}</Link>
       </p>
     </AuthShell>
   );

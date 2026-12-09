@@ -20,7 +20,7 @@ const BTN = 'inline-flex items-center justify-center gap-2 h-12 px-6 rounded-ful
 const PRIMARY = `${BTN} bg-ink text-page hover:opacity-85`;
 const SECONDARY = `${BTN} border border-ink/20 bg-surface text-ink hover:bg-surface-2`;
 const H2 = 'font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-balance leading-[1.1]';
-const SIGN_UP = '/onboard?centre=1';
+const SIGN_UP = '/register/centre';
 
 const FEATURES = [
   [BookOpenCheck, 'Past questions with explanations',
@@ -65,7 +65,7 @@ export default function CentresPage() {
 
       <header className="sticky top-0 z-40 border-b border-line bg-page/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 sm:px-5 h-[72px] flex items-center justify-between gap-3 sm:gap-6">
-          <Link href="/centres" aria-label="Clarriva for centres home" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
+          <Link href="/" aria-label="Clarriva home" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
           <nav aria-label="Main" className="hidden lg:flex items-center gap-8">
             <a href="#features" className="text-[15px] text-muted hover:text-ink py-3">What you get</a>
             <a href="#start" className="text-[15px] text-muted hover:text-ink py-3">How it works</a>
@@ -171,7 +171,7 @@ export default function CentresPage() {
         <div className="max-w-6xl mx-auto px-5 py-8 flex flex-wrap items-center justify-between gap-4 text-[13px] text-muted">
           <Logo className="h-6 w-auto" />
           <nav aria-label="Footer" className="flex gap-5">
-            <Link href="/" className="hover:text-ink py-3">Clarriva for schools</Link>
+            <Link href="/schools" className="hover:text-ink py-3">Clarriva for schools</Link>
             <Link href="/terms" className="hover:text-ink py-3">Terms</Link>
             <Link href="/login" className="hover:text-ink py-3">Sign in</Link>
           </nav>
