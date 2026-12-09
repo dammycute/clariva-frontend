@@ -1,12 +1,19 @@
-// Lets the exam page open again when the connection is down.
-// It only touches two things: the app's static files, and the student exam page.
-// Everything else (all API calls, every other page) goes straight to the network.
+// Makes Clarriva installable and keeps it usable when the connection is down.
+// It touches three things: the app's static files, the student exam page, and one plain
+// "you are offline" page. Everything else (all API calls, every signed-in page) goes straight
+// to the network, so private data is never stored by the worker.
 const STATIC = 'cbt-static-v1';
 const PAGES = 'cbt-pages-v1';
+const SHELL = 'clarriva-shell-v1';
+const OFFLINE_URL = '/offline';
 const EXAM_PAGE = /^\/student\/exams\/[^/]+\/take\/?$/;
 const WAIT_FOR_NETWORK_MS = 5000;
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(SHELL).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' }))).catch(() => {}).then(() => self.skipWaiting()),
+  );
+});
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (event) => {
@@ -50,6 +57,14 @@ self.addEventListener('fetch', (event) => {
           throw new Error('offline');
         }
       })(),
+    );
+    return;
+  }
+
+  // Any other page: the network as usual. If it cannot be reached, show the offline page.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
     );
   }
 });
