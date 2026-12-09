@@ -350,6 +350,10 @@ export const auth = {
     const refresh = typeof window !== 'undefined' ? sessionStorage.getItem('refresh_token') : null;
     // Best-effort server-side revoke; local state is cleared regardless.
     if (refresh) void request('POST', '/auth/logout/', { refresh }).catch(() => undefined);
+    // This device stops getting the signed-out person's alerts (the address is read now, before the sign-in goes).
+    let device: string | null = null;
+    try { device = localStorage.getItem('push-endpoint'); } catch { /* nothing saved */ }
+    if (device) void portal.pushUnsubscribe(device).catch(() => undefined);
     clearTokens();
     try { sessionStorage.removeItem('pay_skipped'); } catch { /* nothing to clear */ }
     clearAllAttempts();   // do not leave a student's exam copy on a shared computer
@@ -479,6 +483,10 @@ export const portal = {
   inbox: () => request<Inbox>('GET', '/portal/inbox/'),
   readInboxItem: (kind: InboxItem['kind'], id: string) => request<{ read: boolean }>('POST', '/portal/inbox/read/', { kind, id }),
   readAllInbox: () => request<{ read: number }>('POST', '/portal/inbox/read_all/'),
+  /** Phone and computer alerts: the public key, and this device's address. */
+  pushKey: () => request<{ enabled: boolean; key: string }>('GET', '/portal/push/key/'),
+  pushSubscribe: (body: { endpoint: string; p256dh: string; auth: string }) => request<void>('POST', '/portal/push/subscribe/', body),
+  pushUnsubscribe: (endpoint: string) => request<void>('POST', '/portal/push/unsubscribe/', { endpoint }),
   /** A parent's view of one child's bills and payments. */
   payments: (child: string) =>
     request<PortalPayments>('GET', `/portal/payments/?child=${encodeURIComponent(child)}`),

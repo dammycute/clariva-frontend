@@ -68,3 +68,30 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Phone and computer alerts. The server sends a short title, line and page; nothing private.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { /* show the plain alert below */ }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Clarriva', {
+      body: data.body || '',
+      icon: '/pwa-icon/192',
+      badge: '/pwa-icon/192',
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Tapping an alert opens the page it is about, reusing a Clarriva window that is already open.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => 'focus' in w);
+      if (open) return open.navigate(target).then((w) => w && w.focus());
+      return self.clients.openWindow(target);
+    }),
+  );
+});
