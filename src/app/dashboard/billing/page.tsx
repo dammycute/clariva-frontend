@@ -12,6 +12,7 @@ import { useStartPayment } from '@/lib/use-start-payment';
 import { Button } from '@/components/ui/button';
 import { Panel, Stat, StatSkeleton, SummaryStrip } from '@/components/ui/summary';
 import { cn } from '@/lib/utils';
+import { CentreBilling } from '@/components/centre-billing';
 import { useWords } from '@/lib/centre';
 
 const CHIP: Record<string, string> = {
@@ -93,6 +94,12 @@ export default function BillingPage() {
         <p role="alert" className="text-sm text-danger mt-3">{error || 'Could not load billing.'}</p>
       </div>
     );
+  }
+
+  // A tutorial centre pays by the month for a plan: its own page, with no terms or blocks.
+  if (status.centre) {
+    return <CentreBilling status={status} payments={payments} busy={busy} error={error}
+      onPay={(kind, students) => { void start(kind, students).then(result => { if (result && !result.ok) setError(result.message); }); }} />;
   }
 
   const label = stateLabel(status.state);

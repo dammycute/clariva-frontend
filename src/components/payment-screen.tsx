@@ -77,7 +77,13 @@ export function PaymentScreen() {
   }
   if (!status) return <Frame><p className="text-sm text-muted">Loading…</p></Frame>;
 
-  const rows: [string, string][] = [
+  const centre = Boolean(status.centre);
+  const plan = (status.plans ?? []).find(p => p.plan === status.blocks_needed);
+  const rows: [string, string][] = centre ? [
+    ['Plan', plan ? `${plan.name} (up to ${plan.students} students)` : 'Custom'],
+    ['Students in your quote', String(status.quote_students)],
+    ['Total for the first month', naira(status.price_per_term)],
+  ] : [
     ['Term', `${status.school.current_term} ${status.school.current_academic_year}`],
     ['Students in your quote', String(status.quote_students)],
     ['Blocks', `${status.blocks_needed} (covers ${placesForBlocks(status.blocks_needed)} students)`],
@@ -87,7 +93,7 @@ export function PaymentScreen() {
   return (
     <Frame>
       <h1 className="text-2xl font-semibold text-ink tracking-tight text-balance">{status.school.name}</h1>
-      <p className="text-sm text-muted mt-1 mb-5">One last step: pay for this term to open everything, or set up first and pay later.</p>
+      <p className="text-sm text-muted mt-1 mb-5">{centre ? 'One last step: pay for the first month to open everything, or set up first and pay later.' : 'One last step: pay for this term to open everything, or set up first and pay later.'}</p>
 
       {portal && (
         <div className="border-y border-line py-3 mb-5 flex items-center justify-between gap-3">
@@ -114,12 +120,12 @@ export function PaymentScreen() {
 
       <div className="space-y-3">
         <Button onClick={pay} disabled={busy || !status.can_pay} className="w-full">
-          {busy ? 'Opening Paystack…' : 'Pay for this term'}
+          {busy ? 'Opening Paystack…' : centre ? 'Pay for the first month' : 'Pay for this term'}
         </Button>
         <Button variant="secondary" onClick={skip} className="w-full">Skip for now</Button>
         <button type="button" onClick={() => setGuide(true)} className="block w-full text-center text-sm text-brand underline">See how setup works</button>
         <p className="text-xs text-muted text-center">
-          Without paying you can look around, change your school settings and read how setup works. Staff, students, marks and fees open after payment.
+          {centre ? 'Without paying you can look around, change your centre settings and read how setup works. Tutors, students and practice open after payment.' : 'Without paying you can look around, change your school settings and read how setup works. Staff, students, marks and fees open after payment.'}
         </p>
         <button type="button" onClick={signOut} className="block w-full text-center text-sm text-muted hover:text-ink underline">Sign out</button>
       </div>

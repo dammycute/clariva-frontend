@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpenCheck, Check, FileQuestion, MonitorCheck, TrendingUp, Video } from 'lucide-react';
 import { Reveal } from '@/components/landing/reveal';
 import { naira } from '@/lib/pricing';
+import { CENTRE_PLANS } from '@/lib/billing';
 
 const BTN = 'inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full text-[15px] font-medium transition-[opacity,transform,background-color] duration-150 active:scale-[0.98]';
 const PRIMARY = `${BTN} bg-ink text-page hover:opacity-85`;
@@ -28,12 +29,10 @@ const STEPS = [
   ['Start practising', 'Students sign in and practise. You set mocks, hold live classes and follow progress.'],
 ] as const;
 
-// PLACEHOLDER prices. Replace with the real prices before launch.
-const PLANS = [
-  { name: 'Starter', students: 'Up to 50 students', price: 10000 },
-  { name: 'Growth', students: 'Up to 150 students', price: 25000, featured: true },
-  { name: 'Large', students: 'Up to 400 students', price: 50000 },
-] as const;
+// The plans and their (placeholder) prices live in lib/billing.ts, so this page and billing cannot disagree.
+const PLANS = CENTRE_PLANS.map(p => ({
+  name: p.name, students: `Up to ${p.students} students`, price: p.price, ...(p.plan === 2 ? { featured: true } : {}),
+}));
 const INCLUDED = ['Past questions practice', 'Mock exams and CBT', 'Live classes', 'Progress by student and batch', 'Your own questions'];
 
 const FAQ = [

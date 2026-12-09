@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { auth, api } from '@/lib/api';
 import { passwordProblem } from '@/lib/password';
 import {
-  billing, blocksForStudents, naira, placesForBlocks, priceForStudents, rememberPaymentError,
+  billing, blocksForStudents, centrePlanFor, naira, placesForBlocks, priceForStudents, rememberPaymentError,
   type BillingStatus,
 } from '@/lib/billing';
 import { useStartPayment } from '@/lib/use-start-payment';
@@ -281,9 +281,14 @@ export function OnboardForm({ kind }: { kind: 'school' | 'centre' }) {
 
   const quotedStudents = Number(form.students) || 0;
   const quotedBlocks = blocksForStudents(quotedStudents);
-  const quoteHint = quotedStudents > 0
-    ? `${quotedBlocks} ${quotedBlocks === 1 ? 'block' : 'blocks'} · covers ${placesForBlocks(quotedBlocks)} students · ${naira(priceForStudents(quotedStudents))} per term`
-    : 'This sets the price for your first term.';
+  const centrePlan = centrePlanFor(quotedStudents);
+  const quoteHint = centre
+    ? (quotedStudents > 400
+        ? 'A centre of this size needs a custom plan. We will contact you.'
+        : centrePlan ? `${centrePlan.name} plan · up to ${centrePlan.students} students · ${naira(centrePlan.price)} per month` : 'This sets your monthly plan.')
+    : quotedStudents > 0
+      ? `${quotedBlocks} ${quotedBlocks === 1 ? 'block' : 'blocks'} · covers ${placesForBlocks(quotedBlocks)} students · ${naira(priceForStudents(quotedStudents))} per term`
+      : 'This sets the price for your first term.';
 
   // success screen
   if (success) {
@@ -291,12 +296,12 @@ export function OnboardForm({ kind }: { kind: 'school' | 'centre' }) {
       <AuthShell variant={kind} sideLink={{ href: '/', label: 'Back to sign in' }}>
         <h1 className="text-2xl font-semibold text-ink tracking-tight text-balance">{centre ? 'Your centre portal is ready' : 'Your school portal is ready'}</h1>
         <p className="text-sm text-muted mt-1 mb-6">
-          Pay for this term to open it. Your portal address is:
+          {centre ? 'Pay for the first month to open it.' : 'Pay for this term to open it.'} Your portal address is:
         </p>
         <p className="font-mono text-sm text-ink break-all border-y border-line py-3 mb-6">{success.portalUrl}</p>
         <div className="space-y-3">
           <Button onClick={payForTerm} disabled={paying} className="w-full">
-            {paying ? 'Opening Paystack…' : 'Pay for this term'}
+            {paying ? 'Opening Paystack…' : centre ? 'Pay for the first month' : 'Pay for this term'}
           </Button>
           <Button
             variant="secondary"

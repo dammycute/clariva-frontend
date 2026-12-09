@@ -42,7 +42,7 @@ export function SetupGuide({ unpaid, centre = false, canPay = false, payBlockedR
           <div className="mb-4 rounded border border-line bg-surface-2 px-3 py-2.5 text-sm text-ink">
             <p className="font-medium">{centre ? 'Pay to open your whole centre.' : 'Pay to open your whole school.'}</p>
             <p className="text-muted mt-0.5">
-              You can read this guide and change your settings now. Steps marked &ldquo;Opens after payment&rdquo; unlock once the term is paid.
+              You can read this guide and change your settings now. Steps marked &ldquo;Opens after payment&rdquo; unlock once {centre ? 'the first month' : 'the term'} is paid.
             </p>
             {!canPay && payBlockedReason && <p className="text-warning mt-1">{payBlockedReason}</p>}
           </div>
@@ -81,7 +81,7 @@ export function SetupGuide({ unpaid, centre = false, canPay = false, payBlockedR
         </ol>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose}>Close</Button>
-          {unpaid && canPay && onPay && <Button onClick={onPay}>Pay for this term</Button>}
+          {unpaid && canPay && onPay && <Button onClick={onPay}>{centre ? 'Pay for the first month' : 'Pay for this term'}</Button>}
         </div>
       </div>
     </Modal>
