@@ -67,8 +67,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist);
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-michelangelus), Georgia, serif;
+  --font-display: var(--font-michelangelus), Georgia, serif;
   --color-navy: #14145A;
   --color-growth: #1A7A4A;
   --color-gold: #D4930A;
@@ -95,7 +95,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist), system-ui, sans-serif;
+  font-family: var(--font-michelangelus), Georgia, serif;
 }
 
 /* Global focus-visible ring for keyboard accessibility */

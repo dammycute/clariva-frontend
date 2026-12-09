@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
@@ -8,17 +8,17 @@ import { AskProvider } from "@/components/ask";
 import { ActivityOverlay } from "@/components/activity-overlay";
 import { Pwa } from "@/components/pwa";
 
-const geist = Geist({
-  variable: "--font-geist",
-  subsets: ["latin"],
+// One typeface for the whole site: Michelangelus, in four styles.
+const michelangelus = localFont({
+  variable: "--font-michelangelus",
   display: "swap",
-});
-
-// Headline font for the landing page.
-const fraunces = Fraunces({
-  variable: "--font-fraunces",
-  subsets: ["latin"],
-  display: "swap",
+  fallback: ["Georgia", "serif"],
+  src: [
+    { path: "./fonts/Michelangelus-Regular.ttf", weight: "400", style: "normal" },
+    { path: "./fonts/Michelangelus-Italic.ttf", weight: "400", style: "italic" },
+    { path: "./fonts/Michelangelus-Bold.ttf", weight: "700", style: "normal" },
+    { path: "./fonts/Michelangelus-BoldItalic.ttf", weight: "700", style: "italic" },
+  ],
 });
 
 export const metadata: Metadata = {
@@ -59,7 +59,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
       </head>
-      <body className={`${geist.variable} ${fraunces.variable} antialiased`} suppressHydrationWarning>
+      <body className={`${michelangelus.variable} antialiased`} suppressHydrationWarning>
         <AskProvider>{children}</AskProvider>
         <ActivityOverlay />
         <Pwa />
