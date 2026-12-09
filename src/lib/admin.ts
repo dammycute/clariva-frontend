@@ -76,20 +76,49 @@ export async function listAll<T>(path: string, maxPages = 20): Promise<T[]> {
 /** The server refuses anything shorter. */
 export const BACKUP_MIN_PASSPHRASE = 12;
 
+/** How often to ask whether a background backup is ready, and when to stop asking. Tests shorten these. */
+export const backupTiming = { pollMs: 2000, giveUpMs: 5 * 60 * 1000 };
+
+function saveAs(href: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  a.click();
+}
+
 /**
  * Download one school's encrypted backup. The passphrase is sent in the body, never in the
  * URL, and is needed again to open the file. Only the platform admin names a school.
+ *
+ * The server answers in one of two ways. Either the file itself (small setups with no file
+ * storage), or a backup id: the file is then made in the background, so we ask how it is going
+ * until a short-lived link is ready, and open that.
  */
 export async function downloadBackup(filename: string, passphrase: string, schoolId?: string): Promise<void> {
   const data = await request<Record<string, unknown>>('POST', '/schools/backup/', {
     passphrase,
     ...(schoolId ? { school_id: schoolId } : {}),
   });
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  if (typeof data.id !== 'string') {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    saveAs(url, filename);
+    URL.revokeObjectURL(url);
+    return;
+  }
+  const query = `id=${encodeURIComponent(data.id)}${schoolId ? `&school_id=${encodeURIComponent(schoolId)}` : ''}`;
+  const started = Date.now();
+  for (;;) {
+    await new Promise(resolve => setTimeout(resolve, backupTiming.pollMs));
+    const state = await request<{ status: string; url?: string; reason?: string }>('GET', `/schools/backup-status/?${query}`);
+    if (state.status === 'done' && state.url) {
+      saveAs(state.url, filename);
+      return;
+    }
+    if (state.status === 'failed') {
+      throw new Error('The backup could not be made. Please try again, and tell us if it keeps failing.');
+    }
+    if (Date.now() - started > backupTiming.giveUpMs) {
+      throw new Error('The backup is taking longer than usual. Please try again in a few minutes.');
+    }
+  }
 }
