@@ -85,3 +85,33 @@ export function attemptTitle(a: Attempt): string {
   const what = a.mode === 'year' ? `${a.year}` : a.mode === 'topic' ? a.topic : 'timed mock';
   return `${a.exam.toUpperCase()} ${a.subject}: ${what}`;
 }
+
+/** The shared past-question bank, run by the super admin (backend apps/practice/bank.py). */
+export interface BankQuestion {
+  id: string; exam: string; subject: string; year: number | null; number: number | null; topic: string;
+  text: string; passage: string; options: Record<string, string>; answer: string; explanation: string;
+  figure: string; figure_url: string; source: string; status: 'draft' | 'published'; problem: string;
+}
+
+export interface BankUploadReport {
+  found: number; saved: number; kept_published: number; with_picture: number; pictures_lost: number;
+  answer_key: boolean; skipped_no_options: number;
+}
+
+export interface BankPaper { exam: string; subject: string; year: number | null; total: number; drafts: number }
+
+export const BANK_SUBJECTS = [
+  'Mathematics', 'Further Mathematics', 'English Language', 'Use of English', 'Physics', 'Chemistry', 'Biology',
+  'Economics', 'Government', 'Literature in English', 'Geography', 'Commerce', 'Financial Accounting',
+  'Christian Religious Studies', 'Islamic Religious Studies', 'Agricultural Science', 'Civic Education',
+  'Computer Studies', 'History', 'Yoruba', 'Igbo', 'Hausa', 'French',
+];
+
+export const bank = {
+  papers: () => request<BankPaper[]>('GET', '/practice/bank/papers/'),
+  list: (query: string) => request<{ results: BankQuestion[]; count: number }>('GET', `/practice/bank/?${query}`),
+  upload: (form: FormData) => request<BankUploadReport>('POST', '/practice/bank/upload/', form),
+  save: (id: string, body: Partial<BankQuestion>) => request<BankQuestion>('PATCH', `/practice/bank/${id}/`, body),
+  publish: (id: string) => request<BankQuestion>('POST', `/practice/bank/${id}/publish/`),
+  remove: (id: string) => request<null>('DELETE', `/practice/bank/${id}/`),
+};
