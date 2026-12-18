@@ -101,8 +101,10 @@ export default function SettingsPage() {
             </div>
             {!centre && <div>
               <label htmlFor="school-type" className="block text-xs font-semibold text-muted mb-1">School Type</label>
-              <input id="school-type" value={(school?.school_type as string) || ''} onChange={e => update('school_type', e.target.value)}
-                className="w-full px-3 py-2.5 rounded border border-line text-sm outline-none focus:border-brand" />
+              {/* The type decides the price (school or tutorial centre), so only Clarriva changes it. */}
+              <input id="school-type" value={(school?.school_type as string) || ''} readOnly aria-describedby="school-type-hint"
+                className="w-full px-3 py-2.5 rounded border border-line text-sm bg-page text-muted" />
+              <p id="school-type-hint" className="text-xs text-muted mt-1">To change the school type, contact Clarriva support.</p>
             </div>}
             <div className="col-span-2">
               <label htmlFor="school-address" className="block text-xs font-semibold text-muted mb-1">Address</label>
