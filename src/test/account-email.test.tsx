@@ -13,6 +13,8 @@ vi.mock('@/lib/api', () => {
       me: (...a: unknown[]) => me(...a), emailSet: (...a: unknown[]) => emailSet(...a),
       emailSendCode: (...a: unknown[]) => emailSendCode(...a), emailVerify: vi.fn(), phoneSendCode: vi.fn(), phoneVerify: vi.fn(),
     },
+    // The exam-hub unlock codes card: this person holds none.
+    api: { hubs: { myCodes: vi.fn().mockResolvedValue({ codes: [] }) } },
   };
 });
 vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));

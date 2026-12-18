@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import toast from 'react-hot-toast';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { api, ApiError, type ExamResult } from '@/lib/api';
 import { AnswerSaver, type SaveStatus } from '@/lib/autosave';
 import {
@@ -46,7 +46,12 @@ const SUBMIT_RETRY_MS = 8000;
 export function ExamRoom({ backHref }: { backHref: string }) {
   const params = useParams();
   const router = useRouter();
-  const id = params?.id as string;
+  // The offline hub ships one exam page built for the id '_' and serves it for every exam,
+  // so there the real id comes from the address (the router's, which is already the new one mid-navigation).
+  const pathname = usePathname();
+  const id = params?.id === '_'
+    ? (pathname || '').split('/').filter(Boolean)[2]
+    : params?.id as string;
 
   const [screen, setScreen] = useState<Screen>('start');
   const [exam, setExam] = useState<Exam | null>(null);

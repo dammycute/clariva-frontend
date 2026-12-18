@@ -27,6 +27,8 @@ vi.mock('@/lib/api', () => ({
   request: vi.fn(),
   // The sign-in page asks which kind of account this address is; a plain address is not a centre.
   schoolsByDomain: vi.fn().mockResolvedValue({ found: false, subdomain: null, base_domain: '', school: null }),
+  // The exam-hub unlock codes card on My account: this person holds none.
+  api: { hubs: { myCodes: vi.fn().mockResolvedValue({ codes: [] }) } },
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
