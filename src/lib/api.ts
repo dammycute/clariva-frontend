@@ -625,7 +625,7 @@ export const api = {
     /** Exam batches (term, year, part) sat on the hub instead of online. */
     batches: createApi<OfflineBatch>('/hub/batches/'),
     slipsStatus: (examId: string) =>
-      request<{ offline: boolean; students: number; with_pin: number }>('GET', `/hub/exams/${examId}/slips/`),
+      request<{ offline: boolean; students: number; with_pin: number; open_on_hub?: boolean }>('GET', `/hub/exams/${examId}/slips/`),
     /** New exam PINs, shown once. `replace` gives everyone a new PIN and the old slips stop working. */
     makeSlips: (examId: string, replace = false) =>
       request<ExamSlips>('POST', `/hub/exams/${examId}/slips/`, { replace }),
@@ -649,6 +649,8 @@ export const api = {
       room: (examId: string, pass: string) => request<HubRoom>('POST', `/hub/local/exams/${examId}/room/`, { pass }),
       free: (examId: string, pass: string, student: string) =>
         request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),
+      newPin: (examId: string, pass: string, student: string) =>
+        request<{ pin: string }>('POST', `/hub/local/exams/${examId}/new-pin/`, { pass, student }),
     },
   },
   /** What this person needs to see first, worked out from the school's real records. */

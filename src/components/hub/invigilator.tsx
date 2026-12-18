@@ -159,6 +159,7 @@ function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) 
 function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassGone: () => void }) {
   const { confirm } = useAsk();
   const [room, setRoom] = useState<HubRoom | null>(null);
+  const [newPin, setNewPin] = useState<{ name: string; admission_no: string; pin: string } | null>(null);
   const [offline, setOffline] = useState(false);
 
   const load = useCallback(async () => {
@@ -176,6 +177,19 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
     const timer = window.setInterval(load, POLL_MS);
     return () => window.clearInterval(timer);
   }, [load]);
+
+  async function givePin(student: HubRoom['students'][number]) {
+    const yes = await confirm({
+      title: `New PIN for ${student.name}?`, confirmLabel: 'Make a new PIN',
+      message: `For a lost slip. Check it is really ${student.name} first. Their old slip stops working; their answers so far `
+        + 'are kept and the clock keeps running. Clarriva is told when the hub next syncs.',
+    });
+    if (!yes) return;
+    try {
+      const { pin } = await api.hubs.local.newPin(exam.exam_id, pass, student.student_id);
+      setNewPin({ name: student.name, admission_no: student.admission_no, pin });
+    } catch { /* request() already says why */ }
+  }
 
   async function free(student: HubRoom['students'][number]) {
     const yes = await confirm({
@@ -201,6 +215,16 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
           {offline ? <span className="text-danger">Cannot reach the hub. Trying again…</span> : 'Updates every 5 seconds. No scores are shown here.'}
         </p>
       </div>
+      {newPin && (
+        <div role="alert" className="bg-brand/5 border border-brand/30 rounded p-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink">
+            New PIN for <strong>{newPin.name}</strong>{newPin.admission_no && <> ({newPin.admission_no})</>}:{' '}
+            <span className="font-mono text-lg tracking-widest">{newPin.pin}</span>
+            <span className="block text-xs text-muted">Write it down for them now: it is not shown again. Their old slip no longer works.</span>
+          </p>
+          <Button variant="secondary" className="h-9" onClick={() => setNewPin(null)}>Done</Button>
+        </div>
+      )}
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {(['writing', 'signed_in', 'waiting', 'submitted'] as RoomState[]).map(s => (
           <div key={s} className="bg-surface border border-line rounded p-3">
@@ -237,11 +261,18 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
                 <td className="px-3 py-2 tabular-nums">{clock(s.seconds_left)}</td>
                 <td className="px-3 py-2 text-xs text-muted">{s.device}</td>
                 <td className="px-3 py-2 text-right">
-                  {(s.state === 'writing' || s.state === 'signed_in') && (
-                    <button type="button" onClick={() => free(s)} className="text-xs text-brand underline underline-offset-2 cursor-pointer">
-                      Free device
-                    </button>
-                  )}
+                  <span className="inline-flex flex-wrap justify-end gap-3">
+                    {(s.state === 'writing' || s.state === 'signed_in') && (
+                      <button type="button" onClick={() => free(s)} className="text-xs text-brand underline underline-offset-2 cursor-pointer">
+                        Free device
+                      </button>
+                    )}
+                    {s.state !== 'submitted' && (
+                      <button type="button" onClick={() => givePin(s)} className="text-xs text-brand underline underline-offset-2 cursor-pointer">
+                        New PIN
+                      </button>
+                    )}
+                  </span>
                 </td>
               </tr>
             ))}

@@ -14,7 +14,7 @@ import { printExamSlips } from '@/lib/exam-slips';
  */
 export function HubSlipsButton({ examId }: { examId: string }) {
   const { confirm } = useAsk();
-  const [state, setState] = useState<{ offline: boolean; students: number; with_pin: number } | null>(null);
+  const [state, setState] = useState<{ offline: boolean; students: number; with_pin: number; open_on_hub?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<ExamSlips | null>(null);
 
@@ -27,6 +27,11 @@ export function HubSlipsButton({ examId }: { examId: string }) {
   async function make() {
     if (busy || !state) return;
     let replace = false;
+    if (state.with_pin >= state.students && state.open_on_hub) {
+      // The hub keeps the PINs it opened the exam with, so new slips from here would not work there.
+      toast('This exam is already open on the hub. For a lost slip, the exam teacher gives a new PIN on the hub\'s invigilator screen.', { duration: 8000 });
+      return;
+    }
     if (state.with_pin >= state.students) {
       replace = await confirm({
         title: 'Make new exam slips?', confirmLabel: 'New PINs for everyone', tone: 'danger',
