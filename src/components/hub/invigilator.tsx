@@ -121,18 +121,25 @@ function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) 
   const [teacher, setTeacher] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The laptop clock was far off at the last check: the teacher may still open it once they have set the clock.
+  const [clockOff, setClockOff] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function open(clockOk: boolean) {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const r = await api.hubs.local.unlock(exam.exam_id, principal, teacher);
+      const r = await api.hubs.local.unlock(exam.exam_id, principal, teacher, clockOk);
       onOpened(r.pass);
     } catch (err) {
+      setClockOff(err instanceof ApiError && err.code === 'clock_off');
       setError(err instanceof Error ? err.message : 'The codes are wrong. Check both codes and try again.');
       setBusy(false);
     }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    open(false);
   }
 
   if (!exam.has_codes) {
@@ -156,6 +163,11 @@ function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) 
         <Button type="submit" disabled={busy || principal.trim().length < 8 || teacher.trim().length < 8} className="w-full">
           {busy ? 'Checking…' : exam.open ? 'Show the room' : 'Open the exam'}
         </Button>
+        {clockOff && (
+          <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => open(true)}>
+            Open anyway (the clock is right now)
+          </Button>
+        )}
       </form>
     </section>
   );

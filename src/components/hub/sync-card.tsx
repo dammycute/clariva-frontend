@@ -108,6 +108,12 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
       {!done && info.last_error && (
         <p className="text-sm text-danger mt-3">Last try failed: {info.last_error}</p>
       )}
+      <p className="text-xs text-muted mt-2">
+        Laptop clock: <span className="text-ink tabular-nums">{new Date(info.hub_time).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+        {info.clock_checked_at
+          ? <> · checked with Clarriva {ago(info.clock_checked_at, now)}</>
+          : ' · not checked with Clarriva yet: check it against a phone. The laptop clock is the exam clock.'}
+      </p>
       {info.clock_off && skew !== null && (
         <p role="alert" className="text-sm text-danger mt-3">
           This laptop&apos;s clock is {Math.round(Math.abs(skew) / 60)} minutes {skew > 0 ? 'ahead of' : 'behind'} Clarriva.

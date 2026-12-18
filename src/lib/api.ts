@@ -604,6 +604,7 @@ export interface HubSyncSummary {
 export interface HubSync {
   paired: boolean; school: string; hub_time: string; last_try_at: string | null; last_ok_at: string | null;
   last_error: string; last_summary: Partial<HubSyncSummary>; clock_skew_seconds: number | null; clock_off: boolean;
+  clock_checked_at?: string | null;
   results_waiting: number; still_writing: number; exams_on_hub: number; syncing: boolean; auto_every_seconds: number;
   auto_on: boolean;
 }
@@ -647,8 +648,9 @@ export const api = {
       addresses: () => request<HubAddresses>('GET', '/hub/local/addresses/'),
       resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
-      unlock: (examId: string, principal: string, teacher: string) =>
-        request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`, { principal, teacher }),
+      unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
+        request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`,
+          { principal, teacher, ...(clockOk ? { clock_ok: true } : {}) }),
       room: (examId: string, pass: string) => request<HubRoom>('POST', `/hub/local/exams/${examId}/room/`, { pass }),
       free: (examId: string, pass: string, student: string) =>
         request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),
