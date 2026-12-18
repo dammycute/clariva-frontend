@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { api, type ExamHub } from '@/lib/api';
+import { api, CLOUD_ADDRESS, type ExamHub } from '@/lib/api';
 import { useAsk } from '@/components/ask';
 import { LoadError } from '@/components/load-error';
 import { OfflineBatches } from '@/components/offline-batches';
@@ -71,6 +71,7 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
         <div role="status" className="border border-brand rounded p-4 mb-4">
           <p className="text-xs text-muted">Pairing code. It is shown only now: type it into the hub app.</p>
           <p className="text-2xl font-semibold tracking-widest text-ink my-1 select-all">{shown.code}</p>
+          <p className="text-xs text-muted">Clarriva address: <span className="text-ink select-all">{CLOUD_ADDRESS}</span></p>
           {shown.expires && <p className="text-xs text-muted">Works until {when(shown.expires)}.</p>}
           <button type="button" onClick={() => setShown(null)} className="text-xs text-brand mt-2 cursor-pointer">Done</button>
         </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api, type HubSync, type HubSyncSummary } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 
@@ -73,7 +74,12 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
 
   if (!info) return null;
   if (!info.paired) {
-    return <p className="text-sm text-warning mb-5">This hub is not paired with a school yet, so it cannot sync.</p>;
+    return (
+      <p className="text-sm text-warning mb-5">
+        This hub is not paired with a school yet, so it cannot sync.{' '}
+        <Link href="/invigilator/pair/" className="text-brand underline underline-offset-2">Pair it now</Link>
+      </p>
+    );
   }
   const skew = info.clock_skew_seconds;
   const refused = done?.refused ?? [];

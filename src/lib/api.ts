@@ -3,6 +3,8 @@ import { clearAllAttempts } from '@/lib/exam-store';
 import { activity } from '@/lib/activity';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+/** Clarriva's address as a hub types it when pairing (the API address without /api). */
+export const CLOUD_ADDRESS = API_BASE.replace(/\/api\/?$/, '');
 
 /** "Please wait about 2 minutes" from a Retry-After header (seconds), or a general wait. */
 export function waitMessage(retryAfter: string | null): string {
@@ -584,6 +586,7 @@ export interface ExamSlips {
 }
 
 /** Hub only: what goes on the room sign. firewall_allowed is null when it cannot be told. */
+export interface HubPairInfo { paired: boolean; school: string; cloud_url: string; on_this_laptop: boolean }
 export interface HubAddresses { addresses: string[]; wifi: string; firewall_allowed: boolean | null }
 /** A warning about an exam sat on a hub. Warnings never change results. */
 export interface HubFlag { kind: string; text: string }
@@ -646,6 +649,9 @@ export const api = {
       exams: () => request<{ exams: HubExam[] }>('GET', '/hub/local/exams/'),
       syncStatus: () => request<HubSync>('GET', '/hub/local/sync/'),
       addresses: () => request<HubAddresses>('GET', '/hub/local/addresses/'),
+      pairInfo: () => request<HubPairInfo>('GET', '/hub/local/pair/'),
+      pair: (code: string, cloud: string) =>
+        request<{ school: string; hub_name: string }>('POST', '/hub/local/pair/', { code, cloud }),
       resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
       unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
