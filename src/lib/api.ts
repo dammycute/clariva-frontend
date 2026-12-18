@@ -583,6 +583,8 @@ export interface ExamSlips {
   slips: { name: string; admission_no: string; class: string; pin: string }[];
 }
 
+/** Hub only: what goes on the room sign. firewall_allowed is null when it cannot be told. */
+export interface HubAddresses { addresses: string[]; wifi: string; firewall_allowed: boolean | null }
 /** A warning about an exam sat on a hub. Warnings never change results. */
 export interface HubFlag { kind: string; text: string }
 export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null; principals: string[] }
@@ -642,6 +644,7 @@ export const api = {
     local: {
       exams: () => request<{ exams: HubExam[] }>('GET', '/hub/local/exams/'),
       syncStatus: () => request<HubSync>('GET', '/hub/local/sync/'),
+      addresses: () => request<HubAddresses>('GET', '/hub/local/addresses/'),
       resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
       unlock: (examId: string, principal: string, teacher: string) =>

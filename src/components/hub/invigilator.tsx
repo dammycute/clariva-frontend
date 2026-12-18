@@ -63,7 +63,12 @@ export function Invigilator() {
             <Button variant="secondary" onClick={leave}>All exams</Button>
             {pass && <Button variant="secondary" onClick={lock}>Lock this screen</Button>}
           </div>
-        ) : <Link href="/login/" className="text-sm text-muted underline underline-offset-2">Student sign-in</Link>}
+        ) : (
+          <div className="flex gap-4">
+            <Link href="/invigilator/sign/" className="text-sm text-muted underline underline-offset-2">Room sign</Link>
+            <Link href="/login/" className="text-sm text-muted underline underline-offset-2">Student sign-in</Link>
+          </div>
+        )}
       </header>
       <main className="max-w-5xl mx-auto px-5 py-6">
         {!chosen && (
