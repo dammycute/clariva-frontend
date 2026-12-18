@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Past-question pictures are served from R2, not kept in git.
 /public/practice/
+
+# Hub mode export (offline CBT)
+/.next-hub/

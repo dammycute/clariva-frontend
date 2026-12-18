@@ -306,7 +306,7 @@ export default function ReportCardTab({ onRefresh }: { onRefresh: () => void }) 
               </div>
             </div>
 
-            <div ref={printRef} className="p-8 overflow-y-auto max-h-[70vh]" style={{ fontFamily: 'Inter, sans-serif' }}>
+            <div ref={printRef} className="p-8 overflow-y-auto max-h-[70vh]" style={{ fontFamily: 'inherit' }}>
               <div className="text-center mb-6 print:mb-4">
                 <div className="text-2xl font-semibold text-ink">CLARRIVA</div>
                 <div className="text-xs text-muted">School Management Platform</div>

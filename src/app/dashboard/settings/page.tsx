@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, auth } from '@/lib/api';
 import { LevelsSettings } from '@/components/levels-settings';
+import { HubsSettings } from '@/components/hubs-settings';
 import { shiftSession } from '@/lib/session-guess';
 
 const TERMS = ['1st Term', '2nd Term', '3rd Term'];
@@ -238,6 +239,10 @@ export default function SettingsPage() {
           </button>
         </div>
       </form>
+
+      <div className="mt-5">
+        <HubsSettings defaultYear={(school?.current_academic_year as string) || ''} />
+      </div>
     </div>
   );
 }

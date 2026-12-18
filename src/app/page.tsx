@@ -52,7 +52,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div role="tablist" aria-label="I run a" className="hidden sm:flex items-center gap-1 rounded-full border border-line bg-surface p-1">
             {TABS.map(t => (
               <Link key={t.key} href={t.href} role="tab" aria-selected={t.key === tab.key} scroll={false}
-                className={`inline-flex items-center gap-2 h-9 px-4 rounded-full text-sm font-medium transition-colors ${t.key === tab.key ? 'bg-ink text-page' : 'text-muted hover:text-ink'}`}>
+                className={`inline-flex items-center gap-2 h-9 px-4 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${t.key === tab.key ? 'bg-ink text-page' : 'text-muted hover:text-ink'}`}>
                 <t.icon size={15} aria-hidden="true" />{t.label}
               </Link>
             ))}

@@ -59,7 +59,9 @@ export function PortalShell({ nav, children, allowRoles, deniedHref = '/', showS
       if (user.is_centre) document.title = 'Clarriva: past questions, mock exams and live classes';
       setRoleLabel(user.is_centre ? CENTRE_ROLE_LABELS[user.role] || ROLE_LABELS[user.role] || user.role.replace(/_/g, ' ') : ROLE_LABELS[user.role] || user.role.replace(/_/g, ' '));
       setReady(true);
-      if (online && !user.must_change_password && user.walkthrough_done !== undefined && !user.walkthrough_done) {
+      // No tour on the exam hub: students there only sit the exam they have a slip for.
+      if (online && process.env.NEXT_PUBLIC_HUB !== '1' && !user.must_change_password
+        && user.walkthrough_done !== undefined && !user.walkthrough_done) {
         setGuide({ role: user.role, userId: String(user.id), centre: user.is_centre === true });
       }
       if (online && showSchool && user.school_id) {

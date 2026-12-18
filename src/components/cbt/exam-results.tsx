@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { useParams, useRouter } from 'next/navigation';
-import { api, request } from '@/lib/api';
+import { api, request, type HubFlag } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { SummaryStrip, Stat } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
@@ -15,6 +15,8 @@ interface ExamSession {
   score: number | null; total_marks: number | null; passed: boolean | null;
   started_at: string; submitted_at: string | null;
   tab_switches: number; late_submission: boolean; auto_submitted: boolean; status: string;
+  /** Sat on the school's exam hub. Such an attempt cannot be removed for a retake. */
+  from_hub?: boolean;
 }
 
 const pctOf = (s: ExamSession) => (s.total_marks ? Math.round(((s.score || 0) / s.total_marks) * 100) : 0);
@@ -30,12 +32,18 @@ export function ExamResults({ base }: { base: string }) {
   const [sessions, setSessions] = useState<ExamSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [flags, setFlags] = useState<HubFlag[]>([]);
 
   const load = useCallback(async () => {
     const [ex, ss] = await Promise.all([api.exams.get(id), api.examSessions.list({ exam: id })]);
     setExam(ex as Exam);
-    setSessions(Array.isArray(ss) ? ss as ExamSession[] : []);
-  }, [id]);
+    const list = Array.isArray(ss) ? ss as ExamSession[] : [];
+    setSessions(list);
+    // Warnings about attempts sat on an exam hub: for the school's admins (the teacher's view has none).
+    if (base !== '/teacher' && list.some(s => s.from_hub)) {
+      api.hubs.flags(id).then(r => setFlags(r.flags)).catch(() => setFlags([]));
+    }
+  }, [id, base]);
 
   useEffect(() => {
     if (!id) return;
@@ -103,6 +111,16 @@ export function ExamResults({ base }: { base: string }) {
         </div>
       )}
 
+      {flags.length > 0 && (
+        <section aria-labelledby="hub-flags" className="mb-5 text-sm bg-warning/10 border border-warning/30 rounded px-3 py-2.5">
+          <h2 id="hub-flags" className="font-medium text-ink">Exam hub warnings</h2>
+          <p className="text-muted mb-1.5">Things to look into. They never change anyone&apos;s result.</p>
+          <ul className="list-disc pl-5 space-y-1 text-ink">
+            {flags.map(f => <li key={f.kind + f.text}>{f.text}</li>)}
+          </ul>
+        </section>
+      )}
+
       <SummaryStrip className="mb-6">
         <Stat label="Submitted" value={done.length} note={sitting ? `${sitting} still sitting` : undefined} />
         <Stat label="Passed" value={passed} />
@@ -142,7 +160,9 @@ export function ExamResults({ base }: { base: string }) {
                     <td className="px-4 py-3 text-muted">{s.submitted_at ? new Date(s.submitted_at).toLocaleString('en-NG') : '—'}</td>
                     <td className="px-4 py-3 text-right space-x-4">
                       {isActive && <button onClick={() => signOutDevices(s)} className="text-brand hover:underline cursor-pointer">Sign out of devices</button>}
-                      <button onClick={() => resetOne(s)} className="text-brand hover:underline cursor-pointer">Let them retake</button>
+                      {s.from_hub
+                        ? <span className="text-muted" title="Sat on the exam hub">Sat on the hub</span>
+                        : <button onClick={() => resetOne(s)} className="text-brand hover:underline cursor-pointer">Let them retake</button>}
                     </td>
                   </tr>
                 );

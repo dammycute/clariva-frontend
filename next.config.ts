@@ -28,4 +28,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default process.env.HUB_EXPORT ? { output: 'export', distDir: '.next-hub', images: { unoptimized: true }, trailingSlash: true, pageExtensions: ['hub.tsx', 'hub.ts'], env: { NEXT_PUBLIC_HUB: '1' } } satisfies NextConfig : nextConfig;

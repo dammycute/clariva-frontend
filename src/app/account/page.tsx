@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ApiError, auth } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
+import { MyUnlockCodes } from '@/components/my-unlock-codes';
 
 type Me = Awaited<ReturnType<typeof auth.me>> & { phone_verified?: boolean; email_verified?: boolean };
 
@@ -33,6 +34,7 @@ export default function AccountPage() {
       </div>
       <PhoneCard me={me} onDone={load} />
       <EmailCard me={me} onDone={load} />
+      {['principal', 'school_admin', 'teacher'].includes(me.role) && <MyUnlockCodes />}
     </div>
   );
 }

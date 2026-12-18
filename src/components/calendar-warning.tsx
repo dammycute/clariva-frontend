@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { billingAdmin, type CalendarsDue } from '@/lib/billing';
 
 /** Fire this after term dates are saved or deleted, so the warning rechecks at once. */
-export const DATES_CHANGED = 'clariva:term-dates-changed';
+export const DATES_CHANGED = 'clarriva:term-dates-changed';
 
 /** Shown on every console page while term dates are missing, in case the reminder email does not arrive. */
 export function CalendarWarning() {

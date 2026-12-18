@@ -13,6 +13,8 @@ import { statusLabel, type Exam } from '@/components/cbt/exam-list';
 import { PublishCheckDialog } from '@/components/cbt/publish-check';
 import { useAsk } from '@/components/ask';
 import { BankPicker } from '@/components/cbt/bank-picker';
+import { HubSlipsButton } from '@/components/cbt/hub-slips-button';
+import { HubOfficerPicker } from '@/components/cbt/hub-officer-picker';
 import { MathText } from '@/components/math-text';
 import { useIsCentre } from '@/lib/centre';
 
@@ -253,9 +255,12 @@ export function ExamEditor({ base }: { base: string }) {
               <Button variant="secondary" onClick={() => changeStatus('draft', 'Move this exam back to draft? Students will no longer see it.')} disabled={busy}>Back to draft</Button>
             )}
             {exam.status === 'closed' && <Button variant="secondary" onClick={() => changeStatus('archived')} disabled={busy}>Archive</Button>}
+            {base !== '/teacher' && exam.status === 'published' && <HubSlipsButton examId={String(id)} />}
           </div>
         </div>
       </header>
+
+      {base !== '/teacher' && exam.status !== 'archived' && <HubOfficerPicker examId={String(id)} />}
 
       {locked && (
         <div role="note" className="mb-5 text-sm text-warning bg-warning/10 border border-warning/30 rounded px-3 py-2.5">

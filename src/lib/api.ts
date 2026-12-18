@@ -3,6 +3,8 @@ import { clearAllAttempts } from '@/lib/exam-store';
 import { activity } from '@/lib/activity';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+/** Clarriva's address as a hub types it when pairing (the API address without /api). */
+export const CLOUD_ADDRESS = API_BASE.replace(/\/api\/?$/, '');
 
 /** "Please wait about 2 minutes" from a Retry-After header (seconds), or a general wait. */
 export function waitMessage(retryAfter: string | null): string {
@@ -569,7 +571,99 @@ export interface HomeData {
   exams_due?: { id: string; title: string; subject: string | null; open: boolean; ends: string | null }[];
 }
 
+/** A school laptop that runs CBT offline (Hub Lite). The pairing code comes back only when it is made. */
+export interface ExamHub {
+  id: string; name: string; status: 'waiting' | 'paired' | 'expired' | 'revoked';
+  created_at: string; pairing_expires_at: string | null; paired_at: string | null;
+  last_seen_at: string | null; revoked_at: string | null; pairing_code?: string;
+}
+
+export interface OfflineBatch { id: string; term: string; academic_year: string; component: string; created_at: string }
+
+export interface ExamSlips {
+  exam: string; starts: string | null; school_code: string;
+  slips: { name: string; admission_no: string; class: string; pin: string }[];
+}
+
+/** Hub only: what goes on the room sign. firewall_allowed is null when it cannot be told. */
+export interface HubPairInfo { paired: boolean; school: string; cloud_url: string; on_this_laptop: boolean }
+export interface HubAddresses { addresses: string[]; wifi: string; firewall_allowed: boolean | null }
+/** A warning about an exam sat on a hub. Warnings never change results. */
+export interface HubFlag { kind: string; text: string }
+export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null; principals: string[] }
+export interface HubExam {
+  exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
+  open: boolean; has_codes: boolean; principal: string; teacher: string;
+}
+export interface HubFileResult {
+  hub: string; made_at: string | null; attempts: number; saved: number; already_there: number;
+  refused: { student: string; exam: string; reason: string }[];
+}
+export interface HubSyncSummary {
+  sent: number; already_there: number; still_writing: number;
+  refused: { student: string; exam: string; reason: string }[];
+  downloaded: string[]; unchanged: string[]; kept: string[]; removed: string[]; problems: string[];
+}
+export interface HubSync {
+  paired: boolean; school: string; hub_time: string; last_try_at: string | null; last_ok_at: string | null;
+  last_error: string; last_summary: Partial<HubSyncSummary>; clock_skew_seconds: number | null; clock_off: boolean;
+  clock_checked_at?: string | null;
+  results_waiting: number; still_writing: number; exams_on_hub: number; syncing: boolean; auto_every_seconds: number;
+  auto_on: boolean;
+}
+export type RoomState = 'writing' | 'signed_in' | 'waiting' | 'submitted';
+export interface HubRoom {
+  exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
+  principal: string; teacher: string; now: string; counts: Record<RoomState, number>;
+  students: {
+    student_id: string; name: string; admission_no: string; class: string; state: RoomState; device: string;
+    answered: number; total: number; seconds_left: number | null; left_window: number; late: boolean;
+    auto_submitted: boolean; last_saved_at: string | null;
+  }[];
+}
+export interface UnlockCode { exam_id: string; title: string; start_time: string | null; as: string; code: string }
+
 export const api = {
+  hubs: {
+    ...createApi<ExamHub>('/hub/hubs/'),
+    newCode: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/new_code/`),
+    revoke: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/revoke/`),
+    /** Exam batches (term, year, part) sat on the hub instead of online. */
+    batches: createApi<OfflineBatch>('/hub/batches/'),
+    slipsStatus: (examId: string) =>
+      request<{ offline: boolean; students: number; with_pin: number; open_on_hub?: boolean }>('GET', `/hub/exams/${examId}/slips/`),
+    /** New exam PINs, shown once. `replace` gives everyone a new PIN and the old slips stop working. */
+    makeSlips: (examId: string, replace = false) =>
+      request<ExamSlips>('POST', `/hub/exams/${examId}/slips/`, { replace }),
+    /** The teacher holding an offline exam's second unlock code (the principal holds the first). */
+    officer: (examId: string) => request<ExamOfficer>('GET', `/hub/exams/${examId}/officer/`),
+    flags: (examId: string) => request<{ flags: HubFlag[] }>('GET', `/hub/exams/${examId}/flags/`),
+    setOfficer: (examId: string, officer: string) =>
+      request<ExamOfficer>('PUT', `/hub/exams/${examId}/officer/`, { officer }),
+    /** The unlock codes this person holds. */
+    myCodes: () => request<{ codes: UnlockCode[] }>('GET', '/hub/my-codes/'),
+    /** A school admin uploads a results file saved on one of the school's hubs. */
+    uploadResultsFile: (file: string) => request<HubFileResult>('POST', '/hub/results-file/', { file }),
+    /** On the hub laptop only: the exam teacher's screens. The pass goes in the body, never the address. */
+    local: {
+      exams: () => request<{ exams: HubExam[] }>('GET', '/hub/local/exams/'),
+      syncStatus: () => request<HubSync>('GET', '/hub/local/sync/'),
+      addresses: () => request<HubAddresses>('GET', '/hub/local/addresses/'),
+      pairInfo: () => request<HubPairInfo>('GET', '/hub/local/pair/'),
+      pair: (code: string, cloud: string) =>
+        request<{ school: string; hub_name: string }>('POST', '/hub/local/pair/', { code, cloud }),
+      resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
+      syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
+      unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
+        request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`,
+          { principal, teacher, ...(clockOk ? { clock_ok: true } : {}) }),
+      room: (examId: string, pass: string) => request<HubRoom>('POST', `/hub/local/exams/${examId}/room/`, { pass }),
+      free: (examId: string, pass: string, student: string) =>
+        request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),
+      newPin: (examId: string, pass: string, student: string) =>
+        request<{ pin: string }>('POST', `/hub/local/exams/${examId}/new-pin/`, { pass, student }),
+    },
+  },
   /** What this person needs to see first, worked out from the school's real records. */
   home: { get: () => request<HomeData>('GET', '/home/') },
   schools: createApi('/schools/'),

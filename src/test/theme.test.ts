@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { THEME_INIT_SCRIPT, THEME_KEY, applyTheme, readThemeChoice } from '@/lib/theme';
+import { OLD_THEME_KEY, THEME_INIT_SCRIPT, THEME_KEY, applyTheme, readThemeChoice } from '@/lib/theme';
 
 beforeEach(() => { localStorage.clear(); document.documentElement.removeAttribute('data-theme'); });
 
@@ -20,5 +20,27 @@ describe('light mode is the default', () => {
     applyTheme('system');
     expect(localStorage.getItem(THEME_KEY)).toBe('system');
     expect(readThemeChoice()).toBe('system');
+  });
+});
+
+describe('a choice saved under the old one-r key', () => {
+  it('is still used before the page paints', () => {
+    localStorage.setItem(OLD_THEME_KEY, 'dark');
+    new Function(THEME_INIT_SCRIPT)();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('is read and moved to the new key', () => {
+    localStorage.setItem(OLD_THEME_KEY, 'system');
+    expect(readThemeChoice()).toBe('system');
+    expect(localStorage.getItem(THEME_KEY)).toBe('system');
+    expect(localStorage.getItem(OLD_THEME_KEY)).toBeNull();
+  });
+
+  it('loses to a newer choice under the new key', () => {
+    localStorage.setItem(OLD_THEME_KEY, 'dark');
+    applyTheme('light');
+    expect(readThemeChoice()).toBe('light');
+    expect(localStorage.getItem(OLD_THEME_KEY)).toBeNull();
   });
 });
