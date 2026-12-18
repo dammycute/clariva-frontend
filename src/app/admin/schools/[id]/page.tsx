@@ -371,7 +371,8 @@ export default function ConsoleSchoolDetail() {
             </div>
             <div>
               <label htmlFor="school-type" className={labelClass}>School type</label>
-              <input id="school-type" value={form.school_type} onChange={e => update('school_type', e.target.value)} className={fieldClass} />
+              <input id="school-type" value={form.school_type} onChange={e => update('school_type', e.target.value)} className={fieldClass} aria-describedby="school-type-hint" />
+              <p id="school-type-hint" className="text-xs text-muted mt-1">&quot;Tutorial centre&quot; sets centre prices. Moving between a school and a centre waits until any paid plan ends.</p>
             </div>
             <div>
               <label htmlFor="state" className={labelClass}>State</label>

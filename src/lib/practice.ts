@@ -104,7 +104,8 @@ export const BANK_SUBJECTS = [
   'Mathematics', 'Further Mathematics', 'English Language', 'Use of English', 'Physics', 'Chemistry', 'Biology',
   'Economics', 'Government', 'Literature in English', 'Geography', 'Commerce', 'Financial Accounting',
   'Christian Religious Studies', 'Islamic Religious Studies', 'Agricultural Science', 'Civic Education',
-  'Computer Studies', 'History', 'Yoruba', 'Igbo', 'Hausa', 'French',
+  'Computer Studies', 'History', 'Yoruba', 'Igbo', 'Hausa', 'French', 'Animal Husbandry', 'Book-keeping',
+  'Data Processing', 'Marketing',
 ];
 
 export const bank = {
