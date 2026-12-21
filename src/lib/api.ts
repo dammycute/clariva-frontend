@@ -603,13 +603,18 @@ export interface HubSyncSummary {
   sent: number; already_there: number; still_writing: number;
   refused: { student: string; exam: string; reason: string }[];
   downloaded: string[]; unchanged: string[]; kept: string[]; removed: string[]; problems: string[];
+  /** Set instead of the names when the request does not come from the hub laptop itself. */
+  refused_count?: number;
 }
+/** A finished result Clarriva keeps refusing. Names come only to the hub laptop. */
+export interface HubAttention { session_id: string; student: string; exam: string; reason: string }
 export interface HubSync {
   paired: boolean; school: string; hub_time: string; last_try_at: string | null; last_ok_at: string | null;
   last_error: string; last_summary: Partial<HubSyncSummary>; clock_skew_seconds: number | null; clock_off: boolean;
   clock_checked_at?: string | null;
   results_waiting: number; still_writing: number; exams_on_hub: number; syncing: boolean; auto_every_seconds: number;
   auto_on: boolean;
+  needs_attention_count: number; needs_attention: HubAttention[];
 }
 export type RoomState = 'writing' | 'signed_in' | 'waiting' | 'submitted';
 export interface HubRoom {
@@ -628,6 +633,8 @@ export const api = {
     ...createApi<ExamHub>('/hub/hubs/'),
     newCode: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/new_code/`),
     revoke: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/revoke/`),
+    /** Takes the laptop off the hub (its calls are refused) and gives a new pairing code. */
+    unpair: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/unpair/`),
     /** Exam batches (term, year, part) sat on the hub instead of online. */
     batches: createApi<OfflineBatch>('/hub/batches/'),
     slipsStatus: (examId: string) =>
@@ -653,6 +660,10 @@ export const api = {
       pair: (code: string, cloud: string) =>
         request<{ school: string; hub_name: string }>('POST', '/hub/local/pair/', { code, cloud }),
       resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
+      /** Forget the school so the laptop can pair again. `anyway` once the user has accepted that results are waiting. */
+      unpair: (anyway = false) => request<{ unpaired: boolean }>('POST', '/hub/local/unpair/', anyway ? { anyway: true } : {}),
+      /** The exam teacher says a refused result was dealt with outside Clarriva; it stops being sent again. */
+      handled: (sessionId: string) => request<{ handled: boolean }>('POST', '/hub/local/results/handled/', { session_id: sessionId }),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
       unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
         request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`,

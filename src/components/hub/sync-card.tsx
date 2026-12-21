@@ -62,6 +62,11 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
     setSaving(false);
   }
 
+  async function markHandled(sessionId: string) {
+    try { await api.hubs.local.handled(sessionId); } catch { /* request() already says why */ }
+    load();
+  }
+
   async function syncNow() {
     setBusy(true); setDone(null);
     try {
@@ -110,6 +115,29 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
         <ul className="text-xs text-warning mt-2 space-y-0.5">
           {refused.map((r, i) => <li key={i}>Not taken: {r.student}, {r.exam}. {r.reason}</li>)}
         </ul>
+      )}
+      {info.needs_attention.length > 0 && (
+        <div className="mt-3 border border-warning rounded p-3 text-sm" role="region" aria-label="Results that need attention">
+          <p className="text-ink font-medium">Clarriva will not take {info.needs_attention.length === 1 ? 'this result' : 'these results'}</p>
+          <p className="text-xs text-muted mb-2">
+            It is tried again at every sync. Put it right in Clarriva, or mark it handled once it is dealt with: it
+            then stops being sent. It stays in the USB results file.
+          </p>
+          <ul className="space-y-2">
+            {info.needs_attention.map(r => (
+              <li key={r.session_id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-ink">{r.student}, {r.exam}. <span className="text-muted">{r.reason}</span></span>
+                <Button variant="secondary" onClick={() => markHandled(r.session_id)}>Mark as handled</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {info.needs_attention.length === 0 && info.needs_attention_count > 0 && (
+        <p className="text-sm text-warning mt-3">
+          {info.needs_attention_count} result{info.needs_attention_count === 1 ? '' : 's'} need attention. Open this
+          screen on the hub laptop to see which.
+        </p>
       )}
       {!done && info.last_error && (
         <p className="text-sm text-danger mt-3">Last try failed: {info.last_error}</p>

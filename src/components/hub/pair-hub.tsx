@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, type HubPairInfo } from '@/lib/api';
+import { useAsk } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { FormError } from '@/components/auth-shell';
@@ -10,6 +11,7 @@ import { FormError } from '@/components/auth-shell';
 /** Hub only: pair this laptop with the school by typing the one-time code from Clarriva. Works only on the hub
  *  laptop itself, since students on the exam Wi-Fi can reach the hub too. */
 export function PairHub() {
+  const { confirm } = useAsk();
   const [info, setInfo] = useState<HubPairInfo | null>(null);
   const [failed, setFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -18,9 +20,32 @@ export function PairHub() {
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ school: string; hub_name: string } | null>(null);
 
-  useEffect(() => {
-    api.hubs.local.pairInfo().then(i => { setInfo(i); setCloud(i.cloud_url); }).catch(() => setFailed(true));
-  }, []);
+  const load = () => api.hubs.local.pairInfo().then(i => { setInfo(i); setCloud(i.cloud_url); }).catch(() => setFailed(true));
+  useEffect(() => { load(); }, []);
+
+  /** Forget the school so this laptop can pair again. Results still waiting need a second yes. */
+  async function unpair() {
+    if (busy) return;
+    if (!(await confirm({ title: 'Unpair this laptop?', confirmLabel: 'Unpair', tone: 'danger',
+      message: 'It forgets the school it is paired with, so you can pair it again with a new code. Exams and results '
+        + 'already on this laptop are not deleted.' }))) return;
+    setBusy(true); setError('');
+    try {
+      try {
+        await api.hubs.local.unpair(false);
+      } catch (err) {
+        if ((err as { code?: string }).code !== 'results_waiting') throw err;
+        if (!(await confirm({ title: 'Results are still waiting', confirmLabel: 'Unpair anyway', tone: 'danger',
+          message: (err as Error).message }))) { setBusy(false); return; }
+        await api.hubs.local.unpair(true);
+      }
+      setDone(null); setCode('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not unpair. Try again.');
+    }
+    setBusy(false);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,6 +71,13 @@ export function PairHub() {
         </p>
         <p className="text-muted">Next, sync it on the invigilator screen to download the exams.</p>
         <Link href="/invigilator/" className="inline-block text-brand underline underline-offset-2">Go to the invigilator screen</Link>
+        {info?.on_this_laptop && (
+          <div className="pt-3 border-t border-line">
+            <FormError>{error}</FormError>
+            <button type="button" onClick={unpair} disabled={busy}
+              className="text-sm text-danger cursor-pointer disabled:opacity-50">Unpair this laptop</button>
+          </div>
+        )}
       </div>
     );
   } else if (!info.on_this_laptop) {
