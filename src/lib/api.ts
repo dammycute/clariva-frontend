@@ -619,13 +619,17 @@ export interface HubSync {
 export type RoomState = 'writing' | 'signed_in' | 'waiting' | 'submitted';
 export interface HubRoom {
   exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
-  principal: string; teacher: string; now: string; counts: Record<RoomState, number>;
+  principal: string; teacher: string; now: string; counts: Record<RoomState, number>; closed: boolean;
   students: {
     student_id: string; name: string; admission_no: string; class: string; state: RoomState; device: string;
     answered: number; total: number; seconds_left: number | null; left_window: number; late: boolean;
     auto_submitted: boolean; last_saved_at: string | null;
   }[];
 }
+export interface HubHealthItem {
+  key: string; label: string; level: 'green' | 'amber' | 'red'; value: string; advice: string;
+}
+export interface HubHealth { level: 'green' | 'amber' | 'red'; items: HubHealthItem[]; checked_at: string }
 export interface UnlockCode { exam_id: string; title: string; start_time: string | null; as: string; code: string }
 
 export const api = {
@@ -673,6 +677,15 @@ export const api = {
         request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),
       newPin: (examId: string, pass: string, student: string) =>
         request<{ pin: string }>('POST', `/hub/local/exams/${examId}/new-pin/`, { pass, student }),
+      /** More time for the whole room, or for one student who is writing now. 1 to 15 minutes, with a reason. */
+      extend: (examId: string, pass: string, minutes: number, reason: string, student?: string) =>
+        request<{ extended: boolean; minutes: number; whole_room: boolean; students: number }>(
+          'POST', `/hub/local/exams/${examId}/extend/`, { pass, minutes, reason, ...(student ? { student } : {}) }),
+      /** Close the exam: every open attempt is submitted and nobody can start or reopen it. */
+      close: (examId: string, pass: string) =>
+        request<{ closed: boolean; submitted: number }>('POST', `/hub/local/exams/${examId}/close/`, { pass }),
+      /** The hub's health, for the laptop only. */
+      health: () => request<HubHealth>('GET', '/hub/local/health/'),
     },
   },
   /** What this person needs to see first, worked out from the school's real records. */

@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
 import { api, ApiError, type HubExam, type HubRoom, type RoomState } from '@/lib/api';
 import { useAsk } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { FormError } from '@/components/auth-shell';
 import { SyncCard } from '@/components/hub/sync-card';
+import { MoreTimeForm } from '@/components/hub/room-tools';
 
 const POLL_MS = 5000;
 const passKey = (id: string) => `hub-pass:${id}`;
@@ -65,6 +67,7 @@ export function Invigilator() {
           </div>
         ) : (
           <div className="flex gap-4">
+            <Link href="/invigilator/health/" className="text-sm text-muted underline underline-offset-2">Hub health</Link>
             <Link href="/invigilator/sign/" className="text-sm text-muted underline underline-offset-2">Room sign</Link>
             <Link href="/login/" className="text-sm text-muted underline underline-offset-2">Student sign-in</Link>
           </div>
@@ -178,6 +181,8 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
   const [room, setRoom] = useState<HubRoom | null>(null);
   const [newPin, setNewPin] = useState<{ name: string; admission_no: string; pin: string } | null>(null);
   const [offline, setOffline] = useState(false);
+  // Who the "more time" form is for: everyone, or one student who is writing.
+  const [moreTime, setMoreTime] = useState<null | { student?: HubRoom['students'][number] }>(null);
 
   const load = useCallback(async () => {
     try {
@@ -219,6 +224,30 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
     load();
   }
 
+  async function giveTime(minutes: number, reason: string) {
+    const student = moreTime?.student;
+    await api.hubs.local.extend(exam.exam_id, pass, minutes, reason, student?.student_id);
+    toast.success(student ? `${minutes} more minutes for ${student.name}.` : `${minutes} more minutes for everyone.`);
+    setMoreTime(null);
+    load();
+  }
+
+  async function closeExam() {
+    const writing = room?.counts.writing ?? 0;
+    const yes = await confirm({
+      title: 'Close this exam?', confirmLabel: 'Close the exam',
+      message: `${writing} ${writing === 1 ? 'student is' : 'students are'} still writing. Closing hands in every attempt with the `
+        + 'answers saved so far. Nobody can start or carry on after that, and the codes do not open it again. Only a Clarriva '
+        + 'admin can reopen it. Clarriva is told when the hub next syncs.',
+    });
+    if (!yes) return;
+    try {
+      const { submitted } = await api.hubs.local.close(exam.exam_id, pass);
+      toast.success(`The exam is closed. ${submitted} ${submitted === 1 ? 'attempt was' : 'attempts were'} handed in.`);
+    } catch { /* request() already says why */ }
+    load();
+  }
+
   if (!room) return <p role="status" className="text-sm text-muted">Loading the room…</p>;
   const c = room.counts;
   return (
@@ -232,6 +261,19 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
           {offline ? <span className="text-danger">Cannot reach the hub. Trying again…</span> : 'Updates every 5 seconds. No scores are shown here.'}
         </p>
       </div>
+      {room.closed ? (
+        <p role="status" className="bg-line/40 border border-line rounded p-3 text-sm text-ink">
+          This exam is closed. Every attempt was handed in, and nobody can start or carry on. Only a Clarriva admin can reopen it.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" className="h-9" onClick={() => setMoreTime({})}>More time for everyone</Button>
+          <Button variant="secondary" className="h-9" onClick={closeExam}>Close exam</Button>
+        </div>
+      )}
+      {moreTime && !room.closed && (
+        <MoreTimeForm who={moreTime.student ? moreTime.student.name : 'everyone'} onGive={giveTime} onCancel={() => setMoreTime(null)} />
+      )}
       {newPin && (
         <div role="alert" className="bg-brand/5 border border-brand/30 rounded p-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-ink">
@@ -279,6 +321,11 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
                 <td className="px-3 py-2 text-xs text-muted">{s.device}</td>
                 <td className="px-3 py-2 text-right">
                   <span className="inline-flex flex-wrap justify-end gap-3">
+                    {s.state === 'writing' && !room.closed && (
+                      <button type="button" onClick={() => setMoreTime({ student: s })} className="text-xs text-brand underline underline-offset-2 cursor-pointer">
+                        More time
+                      </button>
+                    )}
                     {(s.state === 'writing' || s.state === 'signed_in') && (
                       <button type="button" onClick={() => free(s)} className="text-xs text-brand underline underline-offset-2 cursor-pointer">
                         Free device
