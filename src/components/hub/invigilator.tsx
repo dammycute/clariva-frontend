@@ -263,7 +263,7 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
       </div>
       {room.closed ? (
         <p role="status" className="bg-line/40 border border-line rounded p-3 text-sm text-ink">
-          This exam is closed. Every attempt was handed in, and nobody can start or carry on. Only a Clarriva admin can reopen it.
+          This exam is closed. Every attempt was handed in, and nobody can start or carry on. Only a Clarriva admin can reopen it, and attempts already handed in stay handed in.
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
