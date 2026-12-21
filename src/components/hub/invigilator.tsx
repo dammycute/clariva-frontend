@@ -314,7 +314,7 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
                 <td className="px-3 py-2">
                   <span className={`text-xs px-2 py-0.5 rounded ${STATES[s.state].tone}`}>{STATES[s.state].label}</span>
                   {s.left_window > 0 && <span className="block text-xs text-warning mt-1">Left the exam window {s.left_window}×</span>}
-                  {s.auto_submitted && <span className="block text-xs text-muted mt-1">Handed in when time ran out</span>}
+                  {s.auto_submitted && <span className="block text-xs text-muted mt-1">Handed in automatically (time ran out or the exam was closed)</span>}
                 </td>
                 <td className="px-3 py-2 tabular-nums">{s.state === 'waiting' || s.state === 'signed_in' ? '—' : `${s.answered} of ${s.total}`}</td>
                 <td className="px-3 py-2 tabular-nums">{clock(s.seconds_left)}</td>
