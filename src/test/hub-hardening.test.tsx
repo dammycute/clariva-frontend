@@ -15,6 +15,7 @@ vi.mock('@/lib/api', () => ({
     hubs: {
       list: mocks.hubsList, unpair: mocks.unpair, revoke: mocks.revoke, newCode: mocks.newCode,
       create: vi.fn(),
+      installer: () => Promise.reject(new Error('not needed here')),
       local: {
         syncStatus: mocks.syncStatus, handled: mocks.handled, pairInfo: mocks.pairInfo, unpair: mocks.localUnpair,
         syncNow: vi.fn(), resultsFile: vi.fn(), pair: vi.fn(),

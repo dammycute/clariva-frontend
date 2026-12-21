@@ -589,6 +589,7 @@ export interface ExamSlips {
 export interface HubPairInfo { paired: boolean; school: string; cloud_url: string; on_this_laptop: boolean }
 export interface HubAddresses { addresses: string[]; wifi: string; firewall_allowed: boolean | null }
 /** A warning about an exam sat on a hub. Warnings never change results. */
+export interface HubInstaller { version: string; size: number; sha256: string; filename: string; url: string; expires_in: number }
 export interface HubFlag { kind: string; text: string; can_reopen?: boolean }
 export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null; principals: string[] }
 export interface HubExam {
@@ -649,6 +650,8 @@ export const api = {
     /** The teacher holding an offline exam's second unlock code (the principal holds the first). */
     officer: (examId: string) => request<ExamOfficer>('GET', `/hub/exams/${examId}/officer/`),
     flags: (examId: string) => request<{ flags: HubFlag[] }>('GET', `/hub/exams/${examId}/flags/`),
+    /** The hub app's version, size, SHA-256 and a link that works for a few minutes (admins only). */
+    installer: () => request<HubInstaller>('GET', '/hub/installer/'),
     /** Ask for an exam closed on a hub to be opened again; the hub does it at its next sync. */
     reopen: (examId: string) => request<{ reopen_requested: boolean }>('POST', `/hub/exams/${examId}/reopen/`),
     setOfficer: (examId: string, officer: string) =>
