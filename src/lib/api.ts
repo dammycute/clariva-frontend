@@ -589,7 +589,8 @@ export interface ExamSlips {
 export interface HubPairInfo { paired: boolean; school: string; cloud_url: string; on_this_laptop: boolean }
 export interface HubAddresses { addresses: string[]; wifi: string; firewall_allowed: boolean | null }
 /** A warning about an exam sat on a hub. Warnings never change results. */
-export interface HubFlag { kind: string; text: string }
+export interface HubInstaller { version: string; size: number; sha256: string; filename: string; url: string; expires_in: number }
+export interface HubFlag { kind: string; text: string; can_reopen?: boolean }
 export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null; principals: string[] }
 export interface HubExam {
   exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
@@ -603,24 +604,33 @@ export interface HubSyncSummary {
   sent: number; already_there: number; still_writing: number;
   refused: { student: string; exam: string; reason: string }[];
   downloaded: string[]; unchanged: string[]; kept: string[]; removed: string[]; problems: string[];
+  /** Set instead of the names when the request does not come from the hub laptop itself. */
+  refused_count?: number;
 }
+/** A finished result Clarriva keeps refusing. Names come only to the hub laptop. */
+export interface HubAttention { session_id: string; student: string; exam: string; reason: string }
 export interface HubSync {
   paired: boolean; school: string; hub_time: string; last_try_at: string | null; last_ok_at: string | null;
   last_error: string; last_summary: Partial<HubSyncSummary>; clock_skew_seconds: number | null; clock_off: boolean;
   clock_checked_at?: string | null;
   results_waiting: number; still_writing: number; exams_on_hub: number; syncing: boolean; auto_every_seconds: number;
   auto_on: boolean;
+  needs_attention_count: number; needs_attention: HubAttention[];
 }
 export type RoomState = 'writing' | 'signed_in' | 'waiting' | 'submitted';
 export interface HubRoom {
   exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
-  principal: string; teacher: string; now: string; counts: Record<RoomState, number>;
+  principal: string; teacher: string; now: string; counts: Record<RoomState, number>; closed: boolean;
   students: {
     student_id: string; name: string; admission_no: string; class: string; state: RoomState; device: string;
     answered: number; total: number; seconds_left: number | null; left_window: number; late: boolean;
     auto_submitted: boolean; last_saved_at: string | null;
   }[];
 }
+export interface HubHealthItem {
+  key: string; label: string; level: 'green' | 'amber' | 'red'; value: string; advice: string;
+}
+export interface HubHealth { level: 'green' | 'amber' | 'red'; items: HubHealthItem[]; checked_at: string }
 export interface UnlockCode { exam_id: string; title: string; start_time: string | null; as: string; code: string }
 
 export const api = {
@@ -628,6 +638,8 @@ export const api = {
     ...createApi<ExamHub>('/hub/hubs/'),
     newCode: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/new_code/`),
     revoke: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/revoke/`),
+    /** Takes the laptop off the hub (its calls are refused) and gives a new pairing code. */
+    unpair: (id: string) => request<ExamHub>('POST', `/hub/hubs/${id}/unpair/`),
     /** Exam batches (term, year, part) sat on the hub instead of online. */
     batches: createApi<OfflineBatch>('/hub/batches/'),
     slipsStatus: (examId: string) =>
@@ -638,6 +650,10 @@ export const api = {
     /** The teacher holding an offline exam's second unlock code (the principal holds the first). */
     officer: (examId: string) => request<ExamOfficer>('GET', `/hub/exams/${examId}/officer/`),
     flags: (examId: string) => request<{ flags: HubFlag[] }>('GET', `/hub/exams/${examId}/flags/`),
+    /** The hub app's version, size, SHA-256 and a link that works for a few minutes (admins only). */
+    installer: () => request<HubInstaller>('GET', '/hub/installer/'),
+    /** Ask for an exam closed on a hub to be opened again; the hub does it at its next sync. */
+    reopen: (examId: string) => request<{ reopen_requested: boolean }>('POST', `/hub/exams/${examId}/reopen/`),
     setOfficer: (examId: string, officer: string) =>
       request<ExamOfficer>('PUT', `/hub/exams/${examId}/officer/`, { officer }),
     /** The unlock codes this person holds. */
@@ -653,6 +669,10 @@ export const api = {
       pair: (code: string, cloud: string) =>
         request<{ school: string; hub_name: string }>('POST', '/hub/local/pair/', { code, cloud }),
       resultsFile: () => request<{ filename: string; content: string; attempts: number }>('POST', '/hub/local/results-file/'),
+      /** Forget the school so the laptop can pair again. `anyway` once the user has accepted that results are waiting. */
+      unpair: (anyway = false) => request<{ unpaired: boolean }>('POST', '/hub/local/unpair/', anyway ? { anyway: true } : {}),
+      /** The exam teacher says a refused result was dealt with outside Clarriva; it stops being sent again. */
+      handled: (sessionId: string) => request<{ handled: boolean }>('POST', '/hub/local/results/handled/', { session_id: sessionId }),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
       unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
         request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`,
@@ -662,6 +682,15 @@ export const api = {
         request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),
       newPin: (examId: string, pass: string, student: string) =>
         request<{ pin: string }>('POST', `/hub/local/exams/${examId}/new-pin/`, { pass, student }),
+      /** More time for the whole room, or for one student who is writing now. 1 to 15 minutes, with a reason. */
+      extend: (examId: string, pass: string, minutes: number, reason: string, student?: string) =>
+        request<{ extended: boolean; minutes: number; whole_room: boolean; students: number }>(
+          'POST', `/hub/local/exams/${examId}/extend/`, { pass, minutes, reason, ...(student ? { student } : {}) }),
+      /** Close the exam: every open attempt is submitted and nobody can start or reopen it. */
+      close: (examId: string, pass: string) =>
+        request<{ closed: boolean; submitted: number }>('POST', `/hub/local/exams/${examId}/close/`, { pass }),
+      /** The hub's health, for the laptop only. */
+      health: () => request<HubHealth>('GET', '/hub/local/health/'),
     },
   },
   /** What this person needs to see first, worked out from the school's real records. */

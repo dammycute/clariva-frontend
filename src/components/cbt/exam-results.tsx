@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { SummaryStrip, Stat } from '@/components/ui/summary';
 import { statusLabel, type Exam } from '@/components/cbt/exam-list';
 import { useAsk } from '@/components/ask';
+import { HubFlags } from '@/components/cbt/hub-flags';
 
 interface ExamSession {
   id: string; student: string; student_name: string | null;
@@ -34,16 +35,18 @@ export function ExamResults({ base }: { base: string }) {
   const [busy, setBusy] = useState(false);
   const [flags, setFlags] = useState<HubFlag[]>([]);
 
+  const loadFlags = useCallback(() => {
+    api.hubs.flags(id).then(r => setFlags(r.flags)).catch(() => setFlags([]));
+  }, [id]);
+
   const load = useCallback(async () => {
     const [ex, ss] = await Promise.all([api.exams.get(id), api.examSessions.list({ exam: id })]);
     setExam(ex as Exam);
     const list = Array.isArray(ss) ? ss as ExamSession[] : [];
     setSessions(list);
     // Warnings about attempts sat on an exam hub: for the school's admins (the teacher's view has none).
-    if (base !== '/teacher' && list.some(s => s.from_hub)) {
-      api.hubs.flags(id).then(r => setFlags(r.flags)).catch(() => setFlags([]));
-    }
-  }, [id, base]);
+    if (base !== '/teacher' && list.some(s => s.from_hub)) loadFlags();
+  }, [id, base, loadFlags]);
 
   useEffect(() => {
     if (!id) return;
@@ -111,15 +114,7 @@ export function ExamResults({ base }: { base: string }) {
         </div>
       )}
 
-      {flags.length > 0 && (
-        <section aria-labelledby="hub-flags" className="mb-5 text-sm bg-warning/10 border border-warning/30 rounded px-3 py-2.5">
-          <h2 id="hub-flags" className="font-medium text-ink">Exam hub warnings</h2>
-          <p className="text-muted mb-1.5">Things to look into. They never change anyone&apos;s result.</p>
-          <ul className="list-disc pl-5 space-y-1 text-ink">
-            {flags.map(f => <li key={f.kind + f.text}>{f.text}</li>)}
-          </ul>
-        </section>
-      )}
+      <HubFlags examId={id} flags={flags} onChanged={loadFlags} />
 
       <SummaryStrip className="mb-6">
         <Stat label="Submitted" value={done.length} note={sitting ? `${sitting} still sitting` : undefined} />

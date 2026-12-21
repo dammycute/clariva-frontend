@@ -7,6 +7,7 @@ import { useAsk } from '@/components/ask';
 import { LoadError } from '@/components/load-error';
 import { OfflineBatches } from '@/components/offline-batches';
 import { HubResultsUpload } from '@/components/hub-results-upload';
+import { HubInstallerCard } from '@/components/hub/installer-card';
 
 const STATUS: Record<ExamHub['status'], string> = {
   waiting: 'Waiting for the laptop',
@@ -59,6 +60,14 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
     run(() => api.hubs.revoke(hub.id), 'Hub switched off');
   };
 
+  const unpair = async (hub: ExamHub) => {
+    if (!(await confirm({ title: `Unpair "${hub.name}"?`, confirmLabel: 'Unpair', tone: 'danger',
+      message: 'This laptop can no longer download exams or send results. You get a new pairing code to pair this '
+        + 'laptop again, or another one. Results already saved on the laptop stay there: save them to USB first if '
+        + 'they are not sent.' }))) return;
+    run(() => api.hubs.unpair(hub.id), 'Hub unpaired');
+  };
+
   return (
     <div className="bg-surface border border-line rounded p-5">
       <h2 className="text-sm font-semibold text-ink mb-1">Exam hubs</h2>
@@ -66,6 +75,8 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
         A school laptop that runs CBT exams on its own Wi-Fi, with no internet. Add the laptop here, then type the
         pairing code into the hub app on it. A code works once and lasts 24 hours.
       </p>
+
+      <HubInstallerCard />
 
       {shown && (
         <div role="status" className="border border-brand rounded p-4 mb-4">
@@ -95,6 +106,10 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
                 {(hub.status === 'waiting' || hub.status === 'expired') && (
                   <button type="button" disabled={busy} onClick={() => run(() => api.hubs.newCode(hub.id))}
                     className="text-xs text-brand cursor-pointer disabled:opacity-50">New code</button>
+                )}
+                {hub.status === 'paired' && (
+                  <button type="button" disabled={busy} onClick={() => unpair(hub)}
+                    className="text-xs text-brand cursor-pointer disabled:opacity-50">Unpair</button>
                 )}
                 {hub.status !== 'revoked' && (
                   <button type="button" disabled={busy} onClick={() => revoke(hub)}
