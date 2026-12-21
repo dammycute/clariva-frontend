@@ -7,6 +7,7 @@ import { useAsk } from '@/components/ask';
 import { LoadError } from '@/components/load-error';
 import { OfflineBatches } from '@/components/offline-batches';
 import { HubResultsUpload } from '@/components/hub-results-upload';
+import { HubInstallerCard } from '@/components/hub/installer-card';
 
 const STATUS: Record<ExamHub['status'], string> = {
   waiting: 'Waiting for the laptop',
@@ -74,6 +75,8 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
         A school laptop that runs CBT exams on its own Wi-Fi, with no internet. Add the laptop here, then type the
         pairing code into the hub app on it. A code works once and lasts 24 hours.
       </p>
+
+      <HubInstallerCard />
 
       {shown && (
         <div role="status" className="border border-brand rounded p-4 mb-4">
