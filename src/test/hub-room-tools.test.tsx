@@ -46,6 +46,7 @@ describe('Invigilator: more time and close exam', () => {
     Object.values(mocks).forEach(m => m.mockReset());
     sessionStorage.clear();
     mocks.exams.mockResolvedValue({ exams: [EXAM] });
+    mocks.addresses.mockResolvedValue({ addresses: [], wifi: '', firewall_allowed: null });   // the home screen's address card
     mocks.room.mockResolvedValue(room());
     mocks.extend.mockResolvedValue({ extended: true, minutes: 10, whole_room: true, students: 1 });
     mocks.close.mockResolvedValue({ closed: true, submitted: 1 });

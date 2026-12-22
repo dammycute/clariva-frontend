@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { FormError } from '@/components/auth-shell';
 import { SyncCard } from '@/components/hub/sync-card';
+import { StudentAddress } from '@/components/hub/student-address';
 import { MoreTimeForm } from '@/components/hub/room-tools';
 
 const POLL_MS = 5000;
@@ -76,6 +77,7 @@ export function Invigilator() {
       <main className="max-w-5xl mx-auto px-5 py-6">
         {!chosen && (
           <>
+            <StudentAddress />
             <SyncCard onSynced={loadExams} />
             <ExamList exams={exams} failed={failed} onChoose={choose} />
           </>

@@ -26,8 +26,8 @@ export function RoomSign() {
       </div>
       {info.firewall_allowed === false && (
         <p role="alert" className="print:hidden mx-auto max-w-3xl mt-4 text-sm bg-warning/10 border border-warning/30 rounded px-3 py-2.5 text-ink">
-          Windows Firewall will stop students reaching the hub. On this laptop, double-click
-          {' '}<strong>Allow Clarriva Hub through the firewall</strong> once, and say Yes when Windows asks.
+          Windows Firewall will stop students reaching the hub. Run the Clarriva Hub installer
+          {' '}again and choose <strong>Yes</strong> when Windows asks. If that does not help, ask the school&apos;s IT person.
         </p>
       )}
       <main className="mx-auto max-w-3xl px-6 py-12 text-center space-y-10">
