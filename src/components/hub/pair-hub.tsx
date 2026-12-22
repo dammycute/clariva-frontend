@@ -7,6 +7,7 @@ import { useAsk } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/text-field';
 import { FormError } from '@/components/auth-shell';
+import { HubMenu } from '@/components/hub/hub-menu';
 
 /** Hub only: pair this laptop with the school by typing the one-time code from Clarriva. Works only on the hub
  *  laptop itself, since students on the exam Wi-Fi can reach the hub too. */
@@ -101,12 +102,15 @@ export function PairHub() {
     );
   }
   return (
-    <main className="min-h-dvh bg-page px-5 py-10">
+    <div className="min-h-dvh bg-page">
+      <HubMenu current="pair" />
+      <main className="px-5 py-10">
       <section className="mx-auto max-w-md bg-surface border border-line rounded p-6">
         <p className="text-xs text-muted">Exam hub</p>
         <h1 className="text-xl font-semibold text-ink mb-4">Pair with your school</h1>
         {body}
       </section>
-    </main>
+      </main>
+    </div>
   );
 }

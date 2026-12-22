@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { HubMenu } from '@/components/hub/hub-menu';
 import { api, type HubAddresses } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 
@@ -20,8 +20,8 @@ export function RoomSign() {
   const [main, ...others] = info.addresses;
   return (
     <div className="min-h-dvh bg-white text-black">
-      <div className="print:hidden bg-surface border-b border-line px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/invigilator/" className="text-sm text-muted underline underline-offset-2">Back to the invigilator screen</Link>
+      <HubMenu current="room" />
+      <div className="print:hidden bg-surface border-b border-line px-5 py-3 flex flex-wrap items-center justify-end gap-3">
         <Button onClick={() => window.print()} disabled={!main}>Print this sign</Button>
       </div>
       {info.firewall_allowed === false && (

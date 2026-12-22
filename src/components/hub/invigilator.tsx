@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { api, ApiError, type HubExam, type HubRoom, type RoomState } from '@/lib/api';
 import { useAsk } from '@/components/ask';
@@ -10,6 +9,7 @@ import { TextField } from '@/components/ui/text-field';
 import { FormError } from '@/components/auth-shell';
 import { SyncCard } from '@/components/hub/sync-card';
 import { StudentAddress } from '@/components/hub/student-address';
+import { HubMenu } from '@/components/hub/hub-menu';
 import { MoreTimeForm } from '@/components/hub/room-tools';
 
 const POLL_MS = 5000;
@@ -41,6 +41,10 @@ export function Invigilator() {
     api.hubs.local.exams().then(r => { setExams(r.exams); setFailed(false); }).catch(() => setFailed(true));
   }, []);
   useEffect(() => { loadExams(); }, [loadExams]);
+  // "Exams" and "Sync results" in the menu jump to a part of this page, which only exists once it has loaded.
+  useEffect(() => {
+    if (exams && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
+  }, [exams]);
 
   function choose(exam: HubExam) {
     setChosen(exam);
@@ -66,20 +70,15 @@ export function Invigilator() {
             <Button variant="secondary" onClick={leave}>All exams</Button>
             {pass && <Button variant="secondary" onClick={lock}>Lock this screen</Button>}
           </div>
-        ) : (
-          <div className="flex gap-4">
-            <Link href="/invigilator/health/" className="text-sm text-muted underline underline-offset-2">Hub health</Link>
-            <Link href="/invigilator/sign/" className="text-sm text-muted underline underline-offset-2">Room sign</Link>
-            <Link href="/login/" className="text-sm text-muted underline underline-offset-2">Student sign-in</Link>
-          </div>
-        )}
+        ) : null}
       </header>
+      <HubMenu current="home" onChoose={chosen ? leave : undefined} />
       <main className="max-w-5xl mx-auto px-5 py-6">
         {!chosen && (
           <>
             <StudentAddress />
-            <SyncCard onSynced={loadExams} />
-            <ExamList exams={exams} failed={failed} onChoose={choose} />
+            <div id="sync"><SyncCard onSynced={loadExams} /></div>
+            <div id="exams"><ExamList exams={exams} failed={failed} onChoose={choose} /></div>
           </>
         )}
         {chosen && !pass && (
