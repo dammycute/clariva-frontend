@@ -581,7 +581,7 @@ export interface ExamHub {
 export interface OfflineBatch { id: string; term: string; academic_year: string; component: string; created_at: string }
 
 export interface ExamSlips {
-  exam: string; starts: string | null; school_code: string;
+  exam: string; starts: string | null; school_code: string; term: string; academic_year: string;
   slips: { name: string; admission_no: string; class: string; pin: string }[];
 }
 
@@ -591,10 +591,10 @@ export interface HubAddresses { addresses: string[]; wifi: string; firewall_allo
 /** A warning about an exam sat on a hub. Warnings never change results. */
 export interface HubInstaller { version: string; size: number; sha256: string; filename: string; url: string; expires_in: number }
 export interface HubFlag { kind: string; text: string; can_reopen?: boolean }
-export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null; principals: string[] }
+export interface ExamOfficer { offline: boolean; officer: { id: string; name: string } | null }
 export interface HubExam {
   exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
-  open: boolean; has_codes: boolean; principal: string; teacher: string;
+  open: boolean; has_codes: boolean; teacher: string;
 }
 export interface HubFileResult {
   hub: string; made_at: string | null; attempts: number; saved: number; already_there: number;
@@ -620,7 +620,7 @@ export interface HubSync {
 export type RoomState = 'writing' | 'signed_in' | 'waiting' | 'submitted';
 export interface HubRoom {
   exam_id: string; title: string; start_time: string | null; end_time: string | null; duration_mins: number;
-  principal: string; teacher: string; now: string; counts: Record<RoomState, number>; closed: boolean;
+  teacher: string; now: string; counts: Record<RoomState, number>; closed: boolean;
   students: {
     student_id: string; name: string; admission_no: string; class: string; state: RoomState; device: string;
     answered: number; total: number; seconds_left: number | null; left_window: number; late: boolean;
@@ -644,10 +644,10 @@ export const api = {
     batches: createApi<OfflineBatch>('/hub/batches/'),
     slipsStatus: (examId: string) =>
       request<{ offline: boolean; students: number; with_pin: number; open_on_hub?: boolean }>('GET', `/hub/exams/${examId}/slips/`),
-    /** New exam PINs, shown once. `replace` gives everyone a new PIN and the old slips stop working. */
+    /** This term's hub PINs, shown once. `replace` gives everyone a new PIN and the old slips stop working. */
     makeSlips: (examId: string, replace = false) =>
       request<ExamSlips>('POST', `/hub/exams/${examId}/slips/`, { replace }),
-    /** The teacher holding an offline exam's second unlock code (the principal holds the first). */
+    /** The teacher holding an offline exam's unlock code. */
     officer: (examId: string) => request<ExamOfficer>('GET', `/hub/exams/${examId}/officer/`),
     flags: (examId: string) => request<{ flags: HubFlag[] }>('GET', `/hub/exams/${examId}/flags/`),
     /** The hub app's version, size, SHA-256 and a link that works for a few minutes (admins only). */
@@ -674,9 +674,9 @@ export const api = {
       /** The exam teacher says a refused result was dealt with outside Clarriva; it stops being sent again. */
       handled: (sessionId: string) => request<{ handled: boolean }>('POST', '/hub/local/results/handled/', { session_id: sessionId }),
       syncNow: () => request<HubSync & { summary: HubSyncSummary }>('POST', '/hub/local/sync/'),
-      unlock: (examId: string, principal: string, teacher: string, clockOk = false) =>
+      unlock: (examId: string, teacher: string, clockOk = false) =>
         request<{ pass: string; exam_id: string; title: string }>('POST', `/hub/local/exams/${examId}/unlock/`,
-          { principal, teacher, ...(clockOk ? { clock_ok: true } : {}) }),
+          { teacher, ...(clockOk ? { clock_ok: true } : {}) }),
       room: (examId: string, pass: string) => request<HubRoom>('POST', `/hub/local/exams/${examId}/room/`, { pass }),
       free: (examId: string, pass: string, student: string) =>
         request<{ freed: boolean }>('POST', `/hub/local/exams/${examId}/free/`, { pass, student }),

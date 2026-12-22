@@ -7,7 +7,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-NG', { weekday: '
 
 /**
  * The exam-hub unlock codes this person holds. Shows nothing when they hold none.
- * Each exam needs two people: the principal's code and the exam teacher's code, typed together on the hub.
+ * The exam teacher's code opens the exam on the hub.
  */
 export function MyUnlockCodes() {
   const [codes, setCodes] = useState<UnlockCode[]>([]);
@@ -20,8 +20,8 @@ export function MyUnlockCodes() {
     <section className="bg-surface border border-line rounded p-5 space-y-3">
       <h2 className="text-sm font-semibold text-ink">Exam hub unlock codes</h2>
       <p className="text-xs text-muted">
-        On exam day, type your code on the hub laptop together with the other code holder. Keep it to yourself:
-        nobody else should see it before the exam.
+        On exam day, type your code on the hub laptop to open the exam. Keep it to yourself: anyone who has it can
+        open the exam.
       </p>
       {!shown ? (
         <button type="button" onClick={() => setShown(true)} className="text-sm text-brand cursor-pointer">Show my codes</button>

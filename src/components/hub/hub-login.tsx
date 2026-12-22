@@ -9,7 +9,7 @@ import { TextField, PasswordField } from '@/components/ui/text-field';
 
 /**
  * The sign-in page on the exam hub laptop. Students only: admission number and the exam PIN on their slip.
- * No school code (the hub belongs to one school) and no password reset (the PIN is new for every exam).
+ * No school code (the hub belongs to one school) and no password reset (the PIN lasts the term; the exam teacher can give a new one).
  */
 export function HubLogin() {
   const [admission, setAdmission] = useState('');

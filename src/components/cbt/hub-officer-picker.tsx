@@ -7,8 +7,7 @@ import { api, type ExamOfficer } from '@/lib/api';
 interface StaffRow { user_id: string; full_name?: string; first_name?: string; last_name?: string; role?: string }
 
 /**
- * For an exam sat on the hub: the teacher who holds the second unlock code. The principal holds the first.
- * Both codes must be typed on the hub to open the exam. Shows nothing for an exam sat online.
+ * For an exam sat on the hub: the teacher who holds the unlock code that opens it there. Shows nothing for an exam sat online.
  */
 export function HubOfficerPicker({ examId }: { examId: string }) {
   const [state, setState] = useState<ExamOfficer | null>(null);
@@ -39,9 +38,7 @@ export function HubOfficerPicker({ examId }: { examId: string }) {
     <div className="mb-5 bg-surface border border-line rounded p-4">
       <h2 className="text-sm font-semibold text-ink mb-1">Opening this exam on the hub</h2>
       <p className="text-xs text-muted mb-3">
-        The exam opens on the hub only when two codes are typed together: one held by{' '}
-        {state.principals.length ? state.principals.join(', ') : 'the principal'}, one held by the exam teacher.
-        Each person finds their code under My account.
+        The exam opens on the hub when the exam teacher types their code there. They find it under My account.
       </p>
       <label htmlFor="exam-officer" className="block text-xs font-semibold text-muted mb-1">Exam teacher</label>
       <select id="exam-officer" disabled={busy} value={state.officer?.id ?? ''} onChange={e => pick(e.target.value)}

@@ -27,8 +27,8 @@ const STATES: Record<RoomState, { label: string; tone: string }> = {
 };
 
 /**
- * The exam teacher's screen on the hub laptop. Pick the exam, type both codes (principal's and exam teacher's):
- * that opens the exam and shows the room. The same two codes get back in later. No scores are shown: the hub has
+ * The exam teacher's screen on the hub laptop. Pick the exam and type the exam teacher's code:
+ * that opens the exam and shows the room. The same code gets back in later. No scores are shown: the hub has
  * none, the cloud marks the answers after sync.
  */
 export function Invigilator() {
@@ -121,7 +121,6 @@ function ExamList({ exams, failed, onChoose }: { exams: HubExam[] | null; failed
 }
 
 function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) => void }) {
-  const [principal, setPrincipal] = useState('');
   const [teacher, setTeacher] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -132,11 +131,11 @@ function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) 
     if (busy) return;
     setBusy(true); setError('');
     try {
-      const r = await api.hubs.local.unlock(exam.exam_id, principal, teacher, clockOk);
+      const r = await api.hubs.local.unlock(exam.exam_id, teacher, clockOk);
       onOpened(r.pass);
     } catch (err) {
       setClockOff(err instanceof ApiError && err.code === 'clock_off');
-      setError(err instanceof Error ? err.message : 'The codes are wrong. Check both codes and try again.');
+      setError(err instanceof Error ? err.message : 'The code is wrong. Check it and try again.');
       setBusy(false);
     }
   }
@@ -147,24 +146,22 @@ function OpenForm({ exam, onOpened }: { exam: HubExam; onOpened: (pass: string) 
   }
 
   if (!exam.has_codes) {
-    return <p className="text-sm text-muted">No exam teacher has been picked for <strong className="text-ink">{exam.title}</strong>, so it has no codes yet. Pick one on the exam page in Clarriva, then sync the hub.</p>;
+    return <p className="text-sm text-muted">No exam teacher has been picked for <strong className="text-ink">{exam.title}</strong>, so it has no code yet. Pick one on the exam page in Clarriva, then sync the hub.</p>;
   }
   return (
     <section className="max-w-md bg-surface border border-line rounded p-5">
       <h2 className="text-base font-semibold text-ink">{exam.title}</h2>
       <p className="text-xs text-muted mb-4">{when(exam.start_time)} · {exam.duration_mins} min</p>
       <p className="text-sm text-muted mb-4">
-        {exam.open ? 'This exam is open. Type both codes again to see the room.'
-          : 'Type both codes to open this exam. It can be opened from 30 minutes before it starts.'}
-        {' '}Each code is under My account in Clarriva.
+        {exam.open ? 'This exam is open. Type your code again to see the room.'
+          : "Type the exam teacher's code to open this exam. It can be opened from 30 minutes before it starts."}
+        {' '}It is under My account in Clarriva.
       </p>
       <form onSubmit={submit} className="space-y-4">
         <FormError>{error}</FormError>
-        <TextField id="code-principal" label={`Principal's code${exam.principal ? ` (${exam.principal})` : ''}`}
-          autoComplete="off" placeholder="XXXX-XXXX" value={principal} onChange={e => setPrincipal(e.target.value.toUpperCase())} />
         <TextField id="code-teacher" label={`Exam teacher's code${exam.teacher ? ` (${exam.teacher})` : ''}`}
           autoComplete="off" placeholder="XXXX-XXXX" value={teacher} onChange={e => setTeacher(e.target.value.toUpperCase())} />
-        <Button type="submit" disabled={busy || principal.trim().length < 8 || teacher.trim().length < 8} className="w-full">
+        <Button type="submit" disabled={busy || teacher.trim().length < 8} className="w-full">
           {busy ? 'Checking…' : exam.open ? 'Show the room' : 'Open the exam'}
         </Button>
         {clockOff && (
@@ -238,7 +235,7 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
     const yes = await confirm({
       title: 'Close this exam?', confirmLabel: 'Close the exam',
       message: `${writing} ${writing === 1 ? 'student is' : 'students are'} still writing. Closing hands in every attempt with the `
-        + 'answers saved so far. Nobody can start or carry on after that, and the codes do not open it again. Only a Clarriva '
+        + 'answers saved so far. Nobody can start or carry on after that, and the code does not open it again. Only a Clarriva '
         + 'admin can reopen it. Clarriva is told when the hub next syncs.',
     });
     if (!yes) return;
