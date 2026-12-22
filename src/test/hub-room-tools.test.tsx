@@ -26,12 +26,12 @@ import { HealthPage } from '@/components/hub/health-page';
 import { ApiError } from '@/lib/api';
 
 const EXAM = { exam_id: 'ex1', title: 'Science test', start_time: null, end_time: null, duration_mins: 30,
-  open: true, has_codes: true, principal: 'Mrs A', teacher: 'Mr B' };
+  open: true, has_codes: true, teacher: 'Mr B' };
 const student = (over = {}) => ({ student_id: 's1', name: 'Ada Obi', admission_no: 'Q001', class: 'SS2A', state: 'writing',
   device: 'phone-1', answered: 1, total: 2, seconds_left: 900, left_window: 0, late: false, auto_submitted: false,
   last_saved_at: null, ...over });
 const room = (over = {}) => ({ exam_id: 'ex1', title: 'Science test', start_time: null, end_time: null, duration_mins: 30,
-  principal: 'Mrs A', teacher: 'Mr B', now: '2026-12-21T09:00:00Z', closed: false,
+  teacher: 'Mr B', now: '2026-12-21T09:00:00Z', closed: false,
   counts: { writing: 1, signed_in: 0, waiting: 0, submitted: 0 }, students: [student()], ...over });
 
 async function openRoom() {
@@ -46,6 +46,7 @@ describe('Invigilator: more time and close exam', () => {
     Object.values(mocks).forEach(m => m.mockReset());
     sessionStorage.clear();
     mocks.exams.mockResolvedValue({ exams: [EXAM] });
+    mocks.addresses.mockResolvedValue({ addresses: [], wifi: '', firewall_allowed: null });   // the home screen's address card
     mocks.room.mockResolvedValue(room());
     mocks.extend.mockResolvedValue({ extended: true, minutes: 10, whole_room: true, students: 1 });
     mocks.close.mockResolvedValue({ closed: true, submitted: 1 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { HubMenu } from '@/components/hub/hub-menu';
 import { api, type HubAddresses } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 
@@ -20,14 +20,14 @@ export function RoomSign() {
   const [main, ...others] = info.addresses;
   return (
     <div className="min-h-dvh bg-white text-black">
-      <div className="print:hidden bg-surface border-b border-line px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/invigilator/" className="text-sm text-muted underline underline-offset-2">Back to the invigilator screen</Link>
+      <HubMenu current="room" />
+      <div className="print:hidden bg-surface border-b border-line px-5 py-3 flex flex-wrap items-center justify-end gap-3">
         <Button onClick={() => window.print()} disabled={!main}>Print this sign</Button>
       </div>
       {info.firewall_allowed === false && (
         <p role="alert" className="print:hidden mx-auto max-w-3xl mt-4 text-sm bg-warning/10 border border-warning/30 rounded px-3 py-2.5 text-ink">
-          Windows Firewall will stop students reaching the hub. On this laptop, double-click
-          {' '}<strong>Allow Clarriva Hub through the firewall</strong> once, and say Yes when Windows asks.
+          Windows Firewall will stop students reaching the hub. Run the Clarriva Hub installer
+          {' '}again and choose <strong>Yes</strong> when Windows asks. If that does not help, ask the school&apos;s IT person.
         </p>
       )}
       <main className="mx-auto max-w-3xl px-6 py-12 text-center space-y-10">
@@ -43,7 +43,7 @@ export function RoomSign() {
               <p className="text-5xl font-mono font-bold tracking-tight break-all">{main.replace(/^http:\/\//, '')}</p>
             </section>
             <section className="space-y-2">
-              <p className="text-xl">3. Sign in with your admission number and the exam PIN on your slip</p>
+              <p className="text-xl">3. Sign in with your admission number and password</p>
             </section>
             {others.length > 0 && (
               <p className="text-sm text-gray-600">If that address does not open, try: {others.map(a => a.replace(/^http:\/\//, '')).join(', ')}</p>

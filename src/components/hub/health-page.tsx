@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import { HubMenu } from '@/components/hub/hub-menu';
 import { api, ApiError, type HubHealth } from '@/lib/api';
 
 const REFRESH_MS = 15000;
@@ -39,8 +39,8 @@ export function HealthPage() {
           <p className="text-xs text-muted">Exam hub</p>
           <h1 className="text-lg font-semibold text-ink">Hub health</h1>
         </div>
-        <Link href="/invigilator/" className="text-sm text-muted underline underline-offset-2">Invigilator screen</Link>
       </header>
+      <HubMenu current="health" />
       <main className="max-w-3xl mx-auto px-5 py-6 space-y-4">
         {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
         {!health && !problem && <p role="status" className="text-sm text-muted">Checking the hub…</p>}
