@@ -201,8 +201,8 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
   async function givePin(student: HubRoom['students'][number]) {
     const yes = await confirm({
       title: `New PIN for ${student.name}?`, confirmLabel: 'Make a new PIN',
-      message: `For a lost slip. Check it is really ${student.name} first. Their old slip stops working; their answers so far `
-        + 'are kept and the clock keeps running. Clarriva is told when the hub next syncs.',
+      message: `For a forgotten password or a lost slip. Check it is really ${student.name} first. Any PIN they had stops `
+        + 'working; their answers so far are kept and the clock keeps running. Clarriva is told when the hub next syncs.',
     });
     if (!yes) return;
     try {
@@ -277,7 +277,7 @@ function Room({ exam, pass, onPassGone }: { exam: HubExam; pass: string; onPassG
           <p className="text-sm text-ink">
             New PIN for <strong>{newPin.name}</strong>{newPin.admission_no && <> ({newPin.admission_no})</>}:{' '}
             <span className="font-mono text-lg tracking-widest">{newPin.pin}</span>
-            <span className="block text-xs text-muted">Write it down for them now: it is not shown again. Their old slip no longer works.</span>
+            <span className="block text-xs text-muted">Write it down for them now: it is not shown again. They type it in the password box.</span>
           </p>
           <Button variant="secondary" className="h-9" onClick={() => setNewPin(null)}>Done</Button>
         </div>

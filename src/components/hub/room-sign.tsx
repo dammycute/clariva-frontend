@@ -43,7 +43,7 @@ export function RoomSign() {
               <p className="text-5xl font-mono font-bold tracking-tight break-all">{main.replace(/^http:\/\//, '')}</p>
             </section>
             <section className="space-y-2">
-              <p className="text-xl">3. Sign in with your admission number and the exam PIN on your slip</p>
+              <p className="text-xl">3. Sign in with your admission number and password</p>
             </section>
             {others.length > 0 && (
               <p className="text-sm text-gray-600">If that address does not open, try: {others.map(a => a.replace(/^http:\/\//, '')).join(', ')}</p>
