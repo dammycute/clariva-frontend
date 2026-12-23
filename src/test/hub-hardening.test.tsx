@@ -130,6 +130,19 @@ describe('Pair screen: unpair this laptop', () => {
     expect(window.confirm).toHaveBeenCalledTimes(2);
   });
 
+  it('shows the built-in server address without a box to change it', async () => {
+    mocks.pairInfo.mockResolvedValue({ paired: false, school: '', cloud_url: 'https://api.example.com', on_this_laptop: true });
+    render(<PairHub />);
+    expect(await screen.findByText('https://api.example.com')).toBeTruthy();
+    expect(screen.queryByLabelText('Clarriva address')).toBeNull();
+  });
+
+  it('asks for the address only when the hub has none built in', async () => {
+    mocks.pairInfo.mockResolvedValue({ paired: false, school: '', cloud_url: '', on_this_laptop: true });
+    render(<PairHub />);
+    expect(await screen.findByLabelText('Clarriva address')).toBeTruthy();
+  });
+
   it('does not show Unpair away from the laptop', async () => {
     mocks.pairInfo.mockResolvedValue({ paired: true, school: 'Queens', cloud_url: '', on_this_laptop: false });
     render(<PairHub />);

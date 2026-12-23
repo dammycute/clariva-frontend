@@ -15,7 +15,7 @@ describe('Hub top menu', () => {
     render(<HubMenu current="home" />);
     const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(href('Home')).toBe('/invigilator/');
-    expect(href('Exams')).toBe('/invigilator/#exams');
+    expect(screen.queryByRole('link', { name: 'Exams' })).toBeNull();   // Home already lists the exams
     expect(href('Room')).toBe('/invigilator/sign/');
     expect(href('Health')).toBe('/invigilator/health/');
     expect(href('Sync results')).toBe('/invigilator/#sync');
@@ -32,7 +32,7 @@ describe('Hub top menu', () => {
   it('tells the page when a menu item is chosen, so the room view can close', () => {
     const onChoose = vi.fn();
     render(<HubMenu current="home" onChoose={onChoose} />);
-    fireEvent.click(screen.getByRole('link', { name: 'Exams' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
     expect(onChoose).toHaveBeenCalled();
   });
 });

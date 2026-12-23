@@ -3,7 +3,7 @@
 type Listener = () => void;
 
 /** Background calls the person did not start: they must never cover the screen (exam answers, sign-out, read marks). */
-const QUIET = [/\/exams\/sessions\/[^/]+\/save\/$/, /\/auth\/(logout|refresh)\//, /\/comms\/notifications\//];
+const QUIET = [/\/exams\/sessions\/[^/]+\/save\/$/, /\/auth\/(logout|refresh)\//, /\/comms\/notifications\//, /\/schools\/by-domain\//];
 
 let writes = 0;
 let reads = 0;
