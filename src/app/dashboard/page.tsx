@@ -22,6 +22,7 @@ const SHORTCUTS = [
   { label: 'Enter grades', href: '/dashboard/grades' },
   { label: 'Add a student', href: '/dashboard/students' },
   { label: 'Print report cards', href: '/dashboard/grades?tab=reports' },
+  { label: 'Exam hubs', href: '/dashboard/hubs' },
 ];
 
 type Attention = { tone: 'danger' | 'warning' | 'info'; text: string; action: string; href: string };
@@ -174,6 +175,19 @@ function SchoolHome() {
         </div>
 
         <div className="space-y-6">
+          <Panel title="Shortcuts">
+            <ul className="divide-y divide-line">
+              {SHORTCUTS.map(s => (
+                <li key={s.href + s.label}>
+                  <Link href={s.href} className="flex items-center justify-between px-4 min-h-[44px] text-sm text-ink hover:bg-surface-2 transition-colors">
+                    {s.label}
+                    <ChevronRight size={16} className="text-muted" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
           <Panel title="Recent admissions" action={<Link href="/dashboard/students" className="text-[13px] text-brand hover:underline">All students</Link>}>
             {!loaded ? (
               <div className="p-4 space-y-3">
@@ -193,19 +207,6 @@ function SchoolHome() {
                 ))}
               </ul>
             )}
-          </Panel>
-
-          <Panel title="Shortcuts">
-            <ul className="divide-y divide-line">
-              {SHORTCUTS.map(s => (
-                <li key={s.href + s.label}>
-                  <Link href={s.href} className="flex items-center justify-between px-4 min-h-[44px] text-sm text-ink hover:bg-surface-2 transition-colors">
-                    {s.label}
-                    <ChevronRight size={16} className="text-muted" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </Panel>
         </div>
       </div>
