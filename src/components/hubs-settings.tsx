@@ -70,7 +70,7 @@ export function HubsSettings({ defaultYear }: { defaultYear?: string }) {
 
   return (
     <div className="bg-surface border border-line rounded p-5">
-      <h2 className="text-sm font-semibold text-ink mb-1">Exam hubs</h2>
+      <h2 className="text-sm font-semibold text-ink mb-1">Hub laptops</h2>
       <p className="text-xs text-muted mb-4">
         A school laptop that runs CBT exams on its own Wi-Fi, with no internet. Add the laptop here, then type the
         pairing code into the hub app on it. A code works once and lasts 24 hours.

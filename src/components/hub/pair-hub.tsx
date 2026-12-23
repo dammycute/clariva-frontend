@@ -87,7 +87,7 @@ export function PairHub() {
     body = (
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-muted">
-          In Clarriva, an admin goes to Settings, Exam hubs, and adds this laptop. Type the pairing code it shows.
+          In Clarriva, an admin opens Exam hubs and adds this laptop. Type the pairing code it shows.
           The laptop needs internet for this step only.
         </p>
         <FormError>{error}</FormError>

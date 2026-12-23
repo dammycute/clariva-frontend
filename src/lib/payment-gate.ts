@@ -8,7 +8,7 @@ export const SKIP_KEY = 'pay_skipped';
 export const PAY_PATH = '/dashboard/pay';
 
 /** Pages an unpaid school can use. Everything else says "Opens after payment". */
-export const OPEN_BEFORE_PAYMENT = ['/dashboard', '/dashboard/settings', '/dashboard/billing', PAY_PATH];
+export const OPEN_BEFORE_PAYMENT = ['/dashboard', '/dashboard/settings', '/dashboard/hubs', '/dashboard/billing', PAY_PATH];
 
 export function isOpenBeforePayment(path: string): boolean {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;

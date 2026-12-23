@@ -57,7 +57,7 @@ export function SyncCard({ onSynced }: { onSynced?: () => void }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setSaved(`Saved ${r.attempts} finished attempt${r.attempts === 1 ? '' : 's'} as ${r.filename}. `
-        + 'Copy it to a flash drive and upload it in Clarriva: Settings, Exam hubs.');
+        + 'Copy it to a flash drive and upload it in Clarriva under Exam hubs.');
     } catch { /* request() already says why */ }
     setSaving(false);
   }

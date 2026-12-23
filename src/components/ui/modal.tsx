@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useId } from 'react';
+import { X } from 'lucide-react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -69,7 +70,7 @@ export function Modal({
       >
         <div className="flex items-center justify-between px-5 pt-5">
           <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>
-          {dismissible && <button onClick={onClose} aria-label="Close" className="text-muted hover:text-ink text-sm px-2 py-1 cursor-pointer">Close</button>}
+          {dismissible && <button onClick={onClose} aria-label="Close" className="text-muted hover:text-ink p-2 -mr-2 cursor-pointer"><X size={18} aria-hidden="true" /></button>}
         </div>
         {children}
       </div>
