@@ -183,7 +183,7 @@ export function ExamForm({ exam, subjects, classes, choices, componentsFor, term
 
 
   return (
-    <Modal title={exam ? 'Settings' : 'New CBT'} onClose={onClose} width={640} dismissible={!!exam}>
+    <Modal title={exam ? 'Settings' : 'New CBT'} onClose={onClose} width={640}>
       <div className="px-5 pb-5">
         <ol className="flex flex-wrap gap-x-4 gap-y-1 my-3 text-[13px]" aria-label="Steps">
           {STEPS.map((s, i) => (
