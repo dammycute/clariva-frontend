@@ -93,8 +93,13 @@ export function PairHub() {
         <FormError>{error}</FormError>
         <TextField id="pair-code" label="Pairing code" autoComplete="off" placeholder="ABCDE-FGH23"
           value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
-        <TextField id="pair-cloud" label="Clarriva address" autoComplete="off" placeholder="https://api.example.com"
-          hint="Shown next to the pairing code in Clarriva." value={cloud} onChange={e => setCloud(e.target.value)} />
+        {info.cloud_url ? (
+          // Built for one Clarriva server: shown so staff can check it, never typed.
+          <p className="text-sm text-muted">Clarriva address: <span className="text-ink break-all">{info.cloud_url}</span></p>
+        ) : (
+          <TextField id="pair-cloud" label="Clarriva address" autoComplete="off" placeholder="https://api.example.com"
+            hint="Shown next to the pairing code in Clarriva." value={cloud} onChange={e => setCloud(e.target.value)} />
+        )}
         <Button type="submit" disabled={busy || code.trim().length < 5 || !cloud.trim()} className="w-full">
           {busy ? 'Pairing…' : 'Pair this hub'}
         </Button>

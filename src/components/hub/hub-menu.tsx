@@ -2,7 +2,6 @@ import Link from 'next/link';
 
 const ITEMS = [
   { key: 'home', label: 'Home', href: '/invigilator/' },
-  { key: 'exams', label: 'Exams', href: '/invigilator/#exams' },
   { key: 'room', label: 'Room', href: '/invigilator/sign/' },
   { key: 'health', label: 'Health', href: '/invigilator/health/' },
   { key: 'sync', label: 'Sync results', href: '/invigilator/#sync' },
